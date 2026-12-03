@@ -1,0 +1,264 @@
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!! Initial Twiss
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+!initial: BETA0,
+!BETX = 6.848560987, ALFX = 1.108024744,
+!BETY = 2.935758992, ALFy = -1.907222942,
+!DX = 4.94e-08, DPX = -6.3e-09;
+
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!! Corrector Strengths
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+kick_ZHFB1FF = 0;
+kick_ZVFB1FF = 0;
+kick_ZH100RX = 0;
+kick_ZH101RX = 0;
+kick_ZV100RX = 0;
+kick_ZV1X = 0;
+kick_ZX1X = 0;
+kick_ZV2X = 0;
+kick_ZH1X = 0;
+kick_ZV3X = 0;
+kick_ZH2X = 0;
+kick_ZV4X = 0;
+kick_ZX2X = 0;
+kick_ZV5X = 0;
+kick_ZH3X = 0;
+kick_ZV6X = 0;
+kick_ZH4X = 0;
+kick_ZV7X = 0;
+kick_ZH5X = 0;
+kick_ZV8X = 0;
+kick_ZH6X = 0;
+kick_ZH7X = 0;
+kick_ZV9X = 0;
+kick_ZH8X = 0;
+kick_ZV10X = 0;
+kick_ZH9X = 0;
+kick_ZV11X = 0;
+kick_ZH10X = 0;
+kick_ZH1FF = 0;
+kick_ZV1FF = 0;
+kick_IPKICK = 0;
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!! Quadrupole Strengths
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+base_k1l_QS1X = 0.0;
+base_k1l_QF1X = 1.075823697;
+base_k1l_QD2X = -0.9416837632;
+base_k1l_QF3X = 0.6706680234;
+base_k1l_QF4X = 0.6787091932;
+base_k1l_QD5X = -0.921545615;
+base_k1l_QF6X = 1.1300970248;
+base_k1l_QS2X = 0.0;
+base_k1l_QF7X = 0.3830312836;
+base_k1l_QD8X = -0.5900376448;
+base_k1l_QF9X = 0.7629665648;
+base_k1l_QK1X = 0.0;
+base_k1l_QD10X = -1.1666239028;
+base_k1l_QF11X = 1.0233313538;
+base_k1l_QK2X = 0.0;
+base_k1l_QD12X = -1.0233313538;
+base_k1l_QF13X = 1.3682388974;
+base_k1l_QD14X = -1.01543647;
+base_k1l_QF15X = 1.3682388974;
+base_k1l_QK3X = 0.0;
+base_k1l_QD16X = -1.0233313538;
+base_k1l_QF17X = 1.0233313538;
+base_k1l_QK4X = 0.0;
+base_k1l_QD18X = -0.6860721356;
+base_k1l_QF19X = 0.655166041;
+base_k1l_QD20X = -0.3022697284;
+base_k1l_QF21X = 0.4447129566;
+base_k1l_QM16FF = 0.0;
+base_k1l_QM15FF = 0.6398713358;
+base_k1l_QM14FF = -1.516124376;
+base_k1l_QM13FF = 0.9258319606;
+base_k1l_QM12FF = -0.2328508456;
+base_k1l_QM11FF = 0.16001433196;
+base_k1l_QD10BFF = -0.2900193314;
+base_k1l_QD10AFF = -0.2900193314;
+base_k1l_QF9BFF = 0.3786499678;
+base_k1l_QF9AFF = 0.3786499678;
+base_k1l_QD8FF = -0.6043553986;
+base_k1l_QF7FF = 0.550161837;
+base_k1l_QD6FF = -0.602327212;
+base_k1l_QF5BFF = 0.3760566344;
+base_k1l_QF5AFF = 0.3760566344;
+base_k1l_QD4BFF = -0.2967922736;
+base_k1l_QD4AFF = -0.2967922736;
+base_k1l_QF3FF = 0.5527198736;
+base_k1l_QD2BFF = -0.19871296892;
+base_k1l_QD2AFF = -0.2897280962;
+base_k1l_QF1FF = 0.738986054;
+base_k1l_QD0FF = -1.362370735;
+
+
+drel_k1l_QS1X = 0;
+drel_k1l_QF1X = 0;
+drel_k1l_QD2X = 0;
+drel_k1l_QF3X = 0;
+drel_k1l_QF4X = 0;
+drel_k1l_QD5X = 0;
+drel_k1l_QF6X = 0;
+drel_k1l_QS2X = 0;
+drel_k1l_QF7X = 0;
+drel_k1l_QD8X = 0;
+drel_k1l_QF9X = 0;
+drel_k1l_QK1X = 0;
+drel_k1l_QD10X = 0;
+drel_k1l_QF11X = 0;
+drel_k1l_QK2X = 0;
+drel_k1l_QD12X = 0;
+drel_k1l_QF13X = 0;
+drel_k1l_QD14X = 0;
+drel_k1l_QF15X = 0;
+drel_k1l_QK3X = 0;
+drel_k1l_QD16X = 0;
+drel_k1l_QF17X = 0;
+drel_k1l_QK4X = 0;
+drel_k1l_QD18X = 0;
+drel_k1l_QF19X = 0;
+drel_k1l_QD20X = 0;
+drel_k1l_QF21X = 0;
+drel_k1l_QM16FF = 0;
+drel_k1l_QM15FF = 0;
+drel_k1l_QM14FF = 0;
+drel_k1l_QM13FF = 0;
+drel_k1l_QM12FF = 0;
+drel_k1l_QM11FF = 0;
+drel_k1l_QD10BFF = 0;
+drel_k1l_QD10AFF = 0;
+drel_k1l_QF9BFF = 0;
+drel_k1l_QF9AFF = 0;
+drel_k1l_QD8FF = 0;
+drel_k1l_QF7FF = 0;
+drel_k1l_QD6FF = 0;
+drel_k1l_QF5BFF = 0;
+drel_k1l_QF5AFF = 0;
+drel_k1l_QD4BFF = 0;
+drel_k1l_QD4AFF = 0;
+drel_k1l_QF3FF = 0;
+drel_k1l_QD2BFF = 0;
+drel_k1l_QD2AFF = 0;
+drel_k1l_QF1FF = 0;
+drel_k1l_QD0FF = 0;
+
+
+k1l_QS1X := base_k1l_QS1X * (1 + drel_k1l_QS1X);
+k1l_QF1X := base_k1l_QF1X * (1 + drel_k1l_QF1X);
+k1l_QD2X := base_k1l_QD2X * (1 + drel_k1l_QD2X);
+k1l_QF3X := base_k1l_QF3X * (1 + drel_k1l_QF3X);
+k1l_QF4X := base_k1l_QF4X * (1 + drel_k1l_QF4X);
+k1l_QD5X := base_k1l_QD5X * (1 + drel_k1l_QD5X);
+k1l_QF6X := base_k1l_QF6X * (1 + drel_k1l_QF6X);
+k1l_QS2X := base_k1l_QS2X * (1 + drel_k1l_QS2X);
+k1l_QF7X := base_k1l_QF7X * (1 + drel_k1l_QF7X);
+k1l_QD8X := base_k1l_QD8X * (1 + drel_k1l_QD8X);
+k1l_QF9X := base_k1l_QF9X * (1 + drel_k1l_QF9X);
+k1l_QK1X := base_k1l_QK1X * (1 + drel_k1l_QK1X);
+k1l_QD10X := base_k1l_QD10X * (1 + drel_k1l_QD10X);
+k1l_QF11X := base_k1l_QF11X * (1 + drel_k1l_QF11X);
+k1l_QK2X := base_k1l_QK2X * (1 + drel_k1l_QK2X);
+k1l_QD12X := base_k1l_QD12X * (1 + drel_k1l_QD12X);
+k1l_QF13X := base_k1l_QF13X * (1 + drel_k1l_QF13X);
+k1l_QD14X := base_k1l_QD14X * (1 + drel_k1l_QD14X);
+k1l_QF15X := base_k1l_QF15X * (1 + drel_k1l_QF15X);
+k1l_QK3X := base_k1l_QK3X * (1 + drel_k1l_QK3X);
+k1l_QD16X := base_k1l_QD16X * (1 + drel_k1l_QD16X);
+k1l_QF17X := base_k1l_QF17X * (1 + drel_k1l_QF17X);
+k1l_QK4X := base_k1l_QK4X * (1 + drel_k1l_QK4X);
+k1l_QD18X := base_k1l_QD18X * (1 + drel_k1l_QD18X);
+k1l_QF19X := base_k1l_QF19X * (1 + drel_k1l_QF19X);
+k1l_QD20X := base_k1l_QD20X * (1 + drel_k1l_QD20X);
+k1l_QF21X := base_k1l_QF21X * (1 + drel_k1l_QF21X);
+k1l_QM16FF := base_k1l_QM16FF * (1 + drel_k1l_QM16FF);
+k1l_QM15FF := base_k1l_QM15FF * (1 + drel_k1l_QM15FF);
+k1l_QM14FF := base_k1l_QM14FF * (1 + drel_k1l_QM14FF);
+k1l_QM13FF := base_k1l_QM13FF * (1 + drel_k1l_QM13FF);
+k1l_QM12FF := base_k1l_QM12FF * (1 + drel_k1l_QM12FF);
+k1l_QM11FF := base_k1l_QM11FF * (1 + drel_k1l_QM11FF);
+k1l_QD10BFF := base_k1l_QD10BFF * (1 + drel_k1l_QD10BFF);
+k1l_QD10AFF := base_k1l_QD10AFF * (1 + drel_k1l_QD10AFF);
+k1l_QF9BFF := base_k1l_QF9BFF * (1 + drel_k1l_QF9BFF);
+k1l_QF9AFF := base_k1l_QF9AFF * (1 + drel_k1l_QF9AFF);
+k1l_QD8FF := base_k1l_QD8FF * (1 + drel_k1l_QD8FF);
+k1l_QF7FF := base_k1l_QF7FF * (1 + drel_k1l_QF7FF);
+k1l_QD6FF := base_k1l_QD6FF * (1 + drel_k1l_QD6FF);
+k1l_QF5BFF := base_k1l_QF5BFF * (1 + drel_k1l_QF5BFF);
+k1l_QF5AFF := base_k1l_QF5AFF * (1 + drel_k1l_QF5AFF);
+k1l_QD4BFF := base_k1l_QD4BFF * (1 + drel_k1l_QD4BFF);
+k1l_QD4AFF := base_k1l_QD4AFF * (1 + drel_k1l_QD4AFF);
+k1l_QF3FF := base_k1l_QF3FF * (1 + drel_k1l_QF3FF);
+k1l_QD2BFF := base_k1l_QD2BFF * (1 + drel_k1l_QD2BFF);
+k1l_QD2AFF := base_k1l_QD2AFF * (1 + drel_k1l_QD2AFF);
+k1l_QF1FF := base_k1l_QF1FF * (1 + drel_k1l_QF1FF);
+k1l_QD0FF := base_k1l_QD0FF * (1 + drel_k1l_QD0FF);
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!! Sextupole Strengths
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+base_k2l_SF6FF = 9.7656554;
+base_k2l_SK4FF = 0.0;
+base_k2l_SK3FF = 0.0;
+base_k2l_SF5FF = -0.7908682852;
+base_k2l_SD4FF = 15.63593637;
+base_k2l_SK2FF = 0.0;
+base_k2l_SK1FF = 0.0;
+base_k2l_SF1FF = -3.010336544;
+base_k2l_SD0FF = 4.500238322;
+
+
+drel_k2l_SF6FF = 0;
+drel_k2l_SK4FF = 0;
+drel_k2l_SK3FF = 0;
+drel_k2l_SF5FF = 0;
+drel_k2l_SD4FF = 0;
+drel_k2l_SK2FF = 0;
+drel_k2l_SK1FF = 0;
+drel_k2l_SF1FF = 0;
+drel_k2l_SD0FF = 0;
+
+
+k2l_SF6FF := base_k2l_SF6FF * (1 + drel_k2l_SF6FF);
+k2l_SK4FF := base_k2l_SK4FF * (1 + drel_k2l_SK4FF);
+k2l_SK3FF := base_k2l_SK3FF * (1 + drel_k2l_SK3FF);
+k2l_SF5FF := base_k2l_SF5FF * (1 + drel_k2l_SF5FF);
+k2l_SD4FF := base_k2l_SD4FF * (1 + drel_k2l_SD4FF);
+k2l_SK2FF := base_k2l_SK2FF * (1 + drel_k2l_SK2FF);
+k2l_SK1FF := base_k2l_SK1FF * (1 + drel_k2l_SK1FF);
+k2l_SF1FF := base_k2l_SF1FF * (1 + drel_k2l_SF1FF);
+k2l_SD0FF := base_k2l_SD0FF * (1 + drel_k2l_SD0FF);
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!! Octupole Strengths
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+base_k3l_OCT1 = 0.0;
+base_k3l_OCT2 = 0.0;
+
+
+drel_k3l_OCT1 = 0.0;
+drel_k3l_OCT2 = 0.0;
+
+
+k3l_OCT1 := base_k3l_OCT1 * (1 + drel_k3l_OCT1);
+k3l_OCT2 := base_k3l_OCT2 * (1 + drel_k3l_OCT2);
+
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+!!! Fake Line
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+k1l_QM1_FAKE = 0.1;
+k1l_QM2_FAKE = -0.1;
+k1l_QM3_FAKE = 0.1;
+k1l_QM4_FAKE = -0.1;
+k1l_QM5_FAKE = 0.1;
+k1l_QM6_FAKE = -0.1;
+fake_angle = 1e-6;

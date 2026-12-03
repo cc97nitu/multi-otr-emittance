@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "multi-otr-emittance"
+version = "0.1.0"
+description = "ATF2 multi-OTR dispersion and 4D emittance measurement"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "pandas", "h5py", "cpymad"]
+
+[project.optional-dependencies]
+# acquisition needs the Flight Simulator machine interfaces (ATF2 backend, RF-Track, pyepics)
+acquisition = ["machine-interfaces"]
+
+[tool.setuptools.packages.find]
+include = ["multi_otr_emittance*"]
