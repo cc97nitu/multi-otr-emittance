@@ -9,6 +9,7 @@ Needs the Flight Simulator machine interfaces (machine_interfaces,
 machine_interfaces_atf2) importable only for recording.
 """
 
+import locale
 import sys
 import traceback
 from pathlib import Path
@@ -29,6 +30,9 @@ def _report(kind, error, tb):
 
 def main():
     app = QApplication(sys.argv)
+    # Qt sets the C library's number format to the system locale (decimal comma in e.g. de_DE);
+    # RF-Track parses its lattice file with C functions and would read "0.5" as 0
+    locale.setlocale(locale.LC_NUMERIC, "C")
     sys.excepthook = _report
     window = MainWindow()
     window.show()
