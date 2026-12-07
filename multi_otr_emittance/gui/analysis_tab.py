@@ -265,9 +265,7 @@ class AnalysisTab(QWidget):
         for n in names:
             f, u, d = units.get(n, (1e9, "nm", 4))
             lines.append(f"{n:6s} {direct[n] * f:13.{d}f}    {mc.loc[n, 'value'] * f:9.{d}f} ± {mc.loc[n, 'err'] * f:.{d}f} {u}")
-        lines += ["(reconstructed: from the Σ0 solving the system of equations;",
-                  " Monte Carlo: mean ± standard deviation of the samples)",
-                  f"condition number {fit.condition_number:.3g}",
+        lines += [f"condition number {fit.condition_number:.3g}",
                   f"Σ0 positive definite: {fit.positive_definite}"
                   + ("" if fit.positive_definite else "  (ε1, ε2 undefined)" if mode == "4d" else ""),
                   "Σ0 [m², m·rad, rad²] =",
@@ -292,7 +290,7 @@ class AnalysisTab(QWidget):
                 meas = (r["sxx"], r["sxy"], r["syy"])[k] * 1e12
                 err = r[f"e_{M3[k]}"] * 1e12
                 col = COLOURS.get(r["screen"], "k")
-                ax.errorbar(n, meas, err, fmt="o", color=col)
+                ax.errorbar(n, meas, err, fmt="o", ms=4, capsize=3, color=col)
                 ax.plot(n, S[i, j] * 1e12, "x", color="k", ms=8)
             ax.set_xticks(range(len(moments)), [s[:4] for s in moments["screen"]])
             ax.set_title(f"{name} [µm²]: o measured, x fit", fontsize="small")

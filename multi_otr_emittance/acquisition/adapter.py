@@ -144,7 +144,8 @@ class ATF2ExtAdapter:
             ins = Insertion(screen, self.sim_pixel_um, self.sim_pixel_um)
             ins.background = frames("background", n_background,
                                     lambda: self._frame(np.zeros(self.sim_shape, np.uint16)))
-            ins.beam = frames("beam", n_shots, lambda: self._frame(self._sim_image(screen)))
+            count = iter(range(1, n_shots + 1))
+            ins.beam = frames("beam", n_shots, lambda: self._frame(self._sim_image(screen, f"{next(count)}/{n_shots}")))
             return ins
         pv = self.interface.screen_pv_names[screen]
         ins = Insertion(screen, *map(float, self.interface.get_pixel_calibrations(pv)))
@@ -186,10 +187,10 @@ class ATF2ExtAdapter:
             yield self._frame(image)
             previous = image
 
-    def _sim_image(self, screen):
+    def _sim_image(self, screen, progress=""):
         # get_screens() does not re-track; get_bpms() does when jitter > 0 (result unused)
         self.interface.get_bpms(names=self.ict_names)
-        self.interface.log_messages(lambda message: print(f"{screen}: {message}"))   # "Reading screens..."
+        self.interface.log_messages(lambda message: print(f"{screen} {progress}: {message}"))   # "Reading screens..."
         try:
             s = self.interface.get_screens([screen])
         finally:
