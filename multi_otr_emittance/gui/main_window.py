@@ -214,7 +214,8 @@ class MainWindow(QMainWindow):
         self.machine_label.setText("no machine (browse and evaluate only)" if a is None else
                                    f"{a.interface.get_name()}" + (
                                        f", jitter {a.interface.jitter} σ, εx {geometric(a.interface.emitt_x) * 1e9:.3f} nm, "
-                                       f"εy {geometric(a.interface.emitt_y) * 1e12:.2f} pm" if a.is_simulation else ""))
+                                       f"εy {geometric(a.interface.emitt_y) * 1e12:.2f} pm, σδ {a.interface.SIGMA_DELTA:.1e}"
+                                       if a.is_simulation else ""))
         for tab in (self.record_tab, self.browse_tab, self.analysis_tab):
             tab.refresh()
         self._set_busy()
