@@ -4,7 +4,7 @@ The interfaces are imported directly, so the GUI does not depend on the
 Flight Simulator's interface registry. The simulation gets jitter, macro-particles,
 normalised emittances, bunch cut and the misalignment switch from this dialog; each new simulation is created with
 the values shown (defaults below; the interface's own jitter 0 gives identical
-frames, its emittances are EMITT_X/EMITT_Y, its cut 2σ, its misalignments on).
+frames, its emittances are EMITT_X/EMITT_Y, its misalignments on; the cut is 4σ here, the interface's own is 2σ).
 """
 
 from PyQt6.QtCore import Qt
@@ -39,7 +39,7 @@ class MachineDialog(QDialog):
                                       suffix=" mm·mrad")
         self.emitt_y = QDoubleSpinBox(minimum=0.001, maximum=10, decimals=3, singleStep=0.005, value=EMITT_Y,
                                       suffix=" mm·mrad")
-        self.sigma_cut = QDoubleSpinBox(minimum=0, maximum=10, decimals=1, singleStep=0.5, value=2.0, suffix=" σ")
+        self.sigma_cut = QDoubleSpinBox(minimum=0, maximum=10, decimals=1, singleStep=0.5, value=4.0, suffix=" σ")
         self.sigma_cut.setSpecialValueText("none")    # 0: no cut
         self.misaligned = QCheckBox("random misalignments of quadrupoles and BPMs (100 µm)")
         self.misaligned.setChecked(True)

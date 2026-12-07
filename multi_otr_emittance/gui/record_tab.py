@@ -1,6 +1,6 @@
 """Tab 1: record insertions, one OTR button each or all four in turn; a condition per Δf."""
 
-from PyQt6.QtWidgets import (QDoubleSpinBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
+from PyQt6.QtWidgets import (QFormLayout, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
                              QSpinBox, QVBoxLayout, QWidget)
 
 from ..acquisition import RecordingStopped
@@ -17,7 +17,7 @@ class RecordTab(QWidget):
         self._energy = None                          # simulation: Δf the beam is set to
         self._recording = False
 
-        self.delta_f = QDoubleSpinBox(minimum=-100, maximum=100, decimals=2, singleStep=0.5, suffix=" kHz")
+        self.delta_f = QSpinBox(minimum=-10, maximum=10, suffix=" kHz")     # the ramp's 21 settings
         self.n_beam = QSpinBox(minimum=1, maximum=1000, value=10)
         self.n_background = QSpinBox(minimum=0, maximum=100, value=2)
         form = QFormLayout()

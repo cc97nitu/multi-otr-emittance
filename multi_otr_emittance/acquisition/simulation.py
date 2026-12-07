@@ -6,8 +6,8 @@ or intensity change. SimulatedATF2Ext overrides those methods (Python's name
 mangling: _InterfaceATF2_Ext_RFTrack__setup_beam<n>), so every bunch uses the
 emittances given to the constructor; everything else is the interface's own.
 
-The constructor also takes the bunch cut (the interface's sigmaCut, 2σ; 0 means
-no cut) and whether the interface's random misalignments of quadrupoles and
+The constructor also takes the bunch cut (default 4σ; the interface's sigmaCut is 2σ;
+0 means no cut) and whether the interface's random misalignments of quadrupoles and
 BPMs (100 µm, fixed seed) stay in place; without them the lattice is aligned
 and the bunch tracked again. Imports RF-Track.
 """
@@ -20,7 +20,7 @@ class SimulatedATF2Ext(InterfaceATF2_Ext_RFTrack):
     """emitt_x, emitt_y: normalised emittances [mm·mrad]; sigma_cut: bunch cut [σ], 0 = none;
     misaligned: keep the interface's misalignments; other arguments as the interface."""
 
-    def __init__(self, emitt_x, emitt_y, sigma_cut=2.0, misaligned=True, **kwargs):
+    def __init__(self, emitt_x, emitt_y, sigma_cut=4.0, misaligned=True, **kwargs):
         self.emitt_x, self.emitt_y = float(emitt_x), float(emitt_y)
         self.sigma_cut, self.misaligned = float(sigma_cut), bool(misaligned)
         super().__init__(**kwargs)                   # builds and tracks the first bunch, misaligned
@@ -30,7 +30,7 @@ class SimulatedATF2Ext(InterfaceATF2_Ext_RFTrack):
             self.reset_energy()                      # nominal bunch, tracked through the aligned lattice
 
     def _bunch(self, pref, population):
-        """The interface's bunch (same Twiss, length, energy spread, 2σ cut), own emittances."""
+        """The interface's bunch (same Twiss, length, energy spread), own emittances and cut."""
         T = rft.Bunch6d_twiss()
         T.emitt_x, T.emitt_y = self.emitt_x, self.emitt_y
         T.beta_x, T.beta_y = 6.848560987, 2.935758992   # m
