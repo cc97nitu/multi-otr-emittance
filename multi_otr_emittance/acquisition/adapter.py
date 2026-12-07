@@ -80,14 +80,15 @@ class ATF2ExtAdapter:
 
     def beam_settings(self) -> dict:
         """The interface's beam settings; the simulation adds jitter, macro-particles and
-        (SimulatedATF2Ext) its normalised emittances."""
+        (SimulatedATF2Ext) its normalised emittances, bunch cut and misalignment switch."""
         settings = self.interface.get_beam_settings()
         if self.is_simulation:
             i = self.interface
             sim = settings.setdefault("simulation", {})
             sim.update(jitter_sigma=float(i.jitter), nparticles=int(i.nparticles))
             if hasattr(i, "emitt_x"):
-                sim.update(emitt_x_mm_mrad=i.emitt_x, emitt_y_mm_mrad=i.emitt_y)
+                sim.update(emitt_x_mm_mrad=i.emitt_x, emitt_y_mm_mrad=i.emitt_y, sigma_cut=i.sigma_cut,
+                           misaligned=i.misaligned)
         return settings
 
     def quadrupoles(self) -> dict:

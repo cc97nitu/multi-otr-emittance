@@ -5,7 +5,11 @@ normalised emittances (5.2 and 0.03 mm·mrad) and rebuilds them on every energy
 or intensity change. SimulatedATF2Ext overrides those methods (Python's name
 mangling: _InterfaceATF2_Ext_RFTrack__setup_beam<n>), so every bunch uses the
 emittances given to the constructor; everything else is the interface's own.
-Imports RF-Track.
+
+The constructor also takes the bunch cut (the interface's sigmaCut, 2σ; 0 means
+no cut) and whether the interface's random misalignments of quadrupoles and
+BPMs (100 µm, fixed seed) stay in place; without them the lattice is aligned
+and the bunch tracked again. Imports RF-Track.
 """
 
 import RF_Track as rft
@@ -13,11 +17,17 @@ from machine_interfaces_atf2.InterfaceATF2_Ext_RFTrack import InterfaceATF2_Ext_
 
 
 class SimulatedATF2Ext(InterfaceATF2_Ext_RFTrack):
-    """emitt_x, emitt_y: normalised emittances [mm·mrad]; other arguments as the interface."""
+    """emitt_x, emitt_y: normalised emittances [mm·mrad]; sigma_cut: bunch cut [σ], 0 = none;
+    misaligned: keep the interface's misalignments; other arguments as the interface."""
 
-    def __init__(self, emitt_x, emitt_y, **kwargs):
+    def __init__(self, emitt_x, emitt_y, sigma_cut=2.0, misaligned=True, **kwargs):
         self.emitt_x, self.emitt_y = float(emitt_x), float(emitt_y)
-        super().__init__(**kwargs)                   # builds and tracks the first bunch
+        self.sigma_cut, self.misaligned = float(sigma_cut), bool(misaligned)
+        super().__init__(**kwargs)                   # builds and tracks the first bunch, misaligned
+        self.sigmaCut = self.sigma_cut               # the interface's own attribute, for its other methods
+        if not self.misaligned:
+            self.lattice.align_elements()
+            self.reset_energy()                      # nominal bunch, tracked through the aligned lattice
 
     def _bunch(self, pref, population):
         """The interface's bunch (same Twiss, length, energy spread, 2σ cut), own emittances."""
@@ -27,7 +37,7 @@ class SimulatedATF2Ext(InterfaceATF2_Ext_RFTrack):
         T.alpha_x, T.alpha_y = 1.108024744, -1.907222942
         T.sigma_t = 8                                   # mm/c
         T.sigma_pt = 0.8                                # permille
-        self.B0 = rft.Bunch6d_QR(rft.electronmass, population, self.Q, pref, T, self.nparticles, self.sigmaCut)
+        self.B0 = rft.Bunch6d_QR(rft.electronmass, population, self.Q, pref, T, self.nparticles, self.sigma_cut)
 
     def _InterfaceATF2_Ext_RFTrack__setup_beam0(self):      # nominal
         self._bunch(self.Pref, self.population)
