@@ -48,7 +48,7 @@ class ATF2ExtAdapter:
     sim_pixel_um, sim_shape: camera grid on which simulated spots are drawn.
     """
 
-    def __init__(self, interface, frame_wait_s=2.0, settle_s=2.0, sim_pixel_um=1.7, sim_shape=(960, 1280)):
+    def __init__(self, interface, frame_wait_s=0.5, settle_s=2.0, sim_pixel_um=1.7, sim_shape=(960, 1280)):
         name = interface.get_name()
         if name not in ("ATF2_Ext", "ATF2_Ext_RFT"):
             raise ValueError(f"unsupported interface {name!r}: only ATF2_Ext and ATF2_Ext_RFT")
