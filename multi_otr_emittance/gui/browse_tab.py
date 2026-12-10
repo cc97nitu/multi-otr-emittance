@@ -122,8 +122,10 @@ class BrowseTab(QWidget):
         self.insertions = {i.key: i for i in m.insertions()} if m else {}
         self._stack = (None, None)
         spots = self.mw.spots("gauss2d")
-        reasons = dict(zip(spots["shot"], select_shots(spots)["reason"])) if spots is not None else {}
-        self.tree.populate(m, reasons)
+        # fit status regardless of the use flag (that has a column of its own)
+        fit_status = (dict(zip(spots["shot"], select_shots(spots.assign(use=True))["reason"]))
+                      if spots is not None else {})
+        self.tree.populate(m, fit_status)
         self._fill_quantities()
         self.show_frame()
         self.update_scatter()
