@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBo
 from ..acquisition import ATF2ExtAdapter
 
 EMITT_X, EMITT_Y = 5.2, 0.03                     # mm·mrad, normalised
-BETA_GAMMA = 1.3e3 / 0.51099895                  # p/mc at 1.3 GeV/c: ε = εn / βγ
+BETA_GAMMA = 1.282e3 / 0.51099895                # p/mc at 1.282 GeV/c: ε = εn / βγ
 
 
 def geometric(emitt_n):
