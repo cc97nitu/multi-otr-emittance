@@ -48,7 +48,7 @@ class ATF2ExtAdapter:
     sim_pixel_um, sim_shape: camera grid on which simulated spots are drawn.
     """
 
-    def __init__(self, interface, frame_wait_s=2.0, settle_s=2.0, sim_pixel_um=1.7, sim_shape=(960, 1280)):
+    def __init__(self, interface, frame_wait_s=0.5, settle_s=2.0, sim_pixel_um=1.7, sim_shape=(960, 1280)):
         name = interface.get_name()
         if name not in ("ATF2_Ext", "ATF2_Ext_RFT"):
             raise ValueError(f"unsupported interface {name!r}: only ATF2_Ext and ATF2_Ext_RFT")
@@ -80,14 +80,15 @@ class ATF2ExtAdapter:
 
     def beam_settings(self) -> dict:
         """The interface's beam settings; the simulation adds jitter, macro-particles and
-        (SimulatedATF2Ext) its normalised emittances."""
+        (SimulatedATF2Ext) its normalised emittances, bunch cut and misalignment switch."""
         settings = self.interface.get_beam_settings()
         if self.is_simulation:
             i = self.interface
             sim = settings.setdefault("simulation", {})
             sim.update(jitter_sigma=float(i.jitter), nparticles=int(i.nparticles))
             if hasattr(i, "emitt_x"):
-                sim.update(emitt_x_mm_mrad=i.emitt_x, emitt_y_mm_mrad=i.emitt_y)
+                sim.update(emitt_x_mm_mrad=i.emitt_x, emitt_y_mm_mrad=i.emitt_y, sigma_cut=i.sigma_cut,
+                           misaligned=i.misaligned)
         return settings
 
     def quadrupoles(self) -> dict:
@@ -143,7 +144,8 @@ class ATF2ExtAdapter:
             ins = Insertion(screen, self.sim_pixel_um, self.sim_pixel_um)
             ins.background = frames("background", n_background,
                                     lambda: self._frame(np.zeros(self.sim_shape, np.uint16)))
-            ins.beam = frames("beam", n_shots, lambda: self._frame(self._sim_image(screen)))
+            count = iter(range(1, n_shots + 1))
+            ins.beam = frames("beam", n_shots, lambda: self._frame(self._sim_image(screen, f"{next(count)}/{n_shots}")))
             return ins
         pv = self.interface.screen_pv_names[screen]
         ins = Insertion(screen, *map(float, self.interface.get_pixel_calibrations(pv)))
@@ -185,10 +187,10 @@ class ATF2ExtAdapter:
             yield self._frame(image)
             previous = image
 
-    def _sim_image(self, screen):
+    def _sim_image(self, screen, progress=""):
         # get_screens() does not re-track; get_bpms() does when jitter > 0 (result unused)
         self.interface.get_bpms(names=self.ict_names)
-        self.interface.log_messages(lambda message: print(f"{screen}: {message}"))   # "Reading screens..."
+        self.interface.log_messages(lambda message: print(f"{screen} {progress}: {message}"))   # "Reading screens..."
         try:
             s = self.interface.get_screens([screen])
         finally:

@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import (QAbstractScrollArea, QCheckBox, QComboBox, QFormLay
                              QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QTableWidget, QTableWidgetItem,
                              QVBoxLayout, QWidget)
 
-from ..emittance import (fit_dispersion, fit_sigma0, fit_sigma0_constrained, monte_carlo,
+from ..emittance import (emittances, fit_dispersion, fit_sigma0, fit_sigma0_constrained, monte_carlo,
                          nominal_moments, subtract_dispersion, zero_dispersion)
 from ..emittance.dispersion import M3
 from ..imaging import select_shots
@@ -256,15 +256,16 @@ class AnalysisTab(QWidget):
             QMessageBox.warning(self, "Reconstruction", str(e))
             return
         mc = monte_carlo(fit, rng=0)
+        direct = emittances(fit.sigma0)                    # from the fitted Σ0, no errors needed
         names = ("eps_x", "eps_y") + (("eps_1", "eps_2") if mode == "4d" else ())
         lines = [f"{'1D' if mode == '2x2d' else '2D'}{' constrained' if fit.constrained else ''}, {est}, "
                  f"nominal {', '.join(f'{c:03d}' for c in nominal)}, optics of {nominal[0]:03d}"]
         units = {"eps_y": (1e12, "pm", 2)}                 # the others in nm
+        lines.append(f"{'':6s} {'reconstructed':>13s}    {'Monte Carlo':>9s}")
         for n in names:
             f, u, d = units.get(n, (1e9, "nm", 4))
-            lines.append(f"{n:6s} {mc.loc[n, 'value'] * f:9.{d}f} ± {mc.loc[n, 'err'] * f:.{d}f} {u}")
-        lines += ["(Monte Carlo mean ± standard deviation)",
-                  f"condition number {fit.condition_number:.3g}",
+            lines.append(f"{n:6s} {direct[n] * f:13.{d}f}    {mc.loc[n, 'value'] * f:9.{d}f} ± {mc.loc[n, 'err'] * f:.{d}f} {u}")
+        lines += [f"condition number {fit.condition_number:.3g}",
                   f"Σ0 positive definite: {fit.positive_definite}"
                   + ("" if fit.positive_definite else "  (ε1, ε2 undefined)" if mode == "4d" else ""),
                   "Σ0 [m², m·rad, rad²] =",
@@ -289,7 +290,7 @@ class AnalysisTab(QWidget):
                 meas = (r["sxx"], r["sxy"], r["syy"])[k] * 1e12
                 err = r[f"e_{M3[k]}"] * 1e12
                 col = COLOURS.get(r["screen"], "k")
-                ax.errorbar(n, meas, err, fmt="o", color=col)
+                ax.errorbar(n, meas, err, fmt="o", ms=4, capsize=3, color=col)
                 ax.plot(n, S[i, j] * 1e12, "x", color="k", ms=8)
             ax.set_xticks(range(len(moments)), [s[:4] for s in moments["screen"]])
             ax.set_title(f"{name} [µm²]: o measured, x fit", fontsize="small")

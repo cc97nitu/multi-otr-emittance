@@ -187,14 +187,23 @@ class MainWindow(QMainWindow):
             tab.set_busy(self.busy)
 
     def update_fits(self):
-        """Fit the insertions without stored fits, with both estimators, in the background."""
+        """Fit the insertions without stored fits, with both estimators, in the background.
+        In insertions fitted for the first time, beam frames whose gauss2d fit failed are
+        set to not used (a default only: flags set later by hand are never changed here)."""
         m, workers = self.m, os.cpu_count() or 1
 
         def work(job):
+            stored = (set(m.read_analysis("spots_gauss2d")[0]["shot"].str.rsplit("/", n=1).str[0])
+                      if "spots_gauss2d" in m.analysis_names() else set())
             out = {}
             for est in ESTIMATORS:
                 job.progress.emit(f"Fitting spots ({est}) …")
                 out[est] = fit_spots(m, est, workers)
+            fits = out["gauss2d"]
+            failed = fits[~fits["success"].astype(bool)]["shot"].str.rsplit("/", n=1)
+            for key, ks in failed.groupby(failed.str[0]):
+                if key not in stored:
+                    m.set_use(key, "beam", [int(k) for k in ks.str[1]], False)
             return out
 
         def done(fits):
@@ -214,7 +223,8 @@ class MainWindow(QMainWindow):
         self.machine_label.setText("no machine (browse and evaluate only)" if a is None else
                                    f"{a.interface.get_name()}" + (
                                        f", jitter {a.interface.jitter} σ, εx {geometric(a.interface.emitt_x) * 1e9:.3f} nm, "
-                                       f"εy {geometric(a.interface.emitt_y) * 1e12:.2f} pm" if a.is_simulation else ""))
+                                       f"εy {geometric(a.interface.emitt_y) * 1e12:.2f} pm, σδ {a.interface.SIGMA_DELTA:.1e}"
+                                       if a.is_simulation else ""))
         for tab in (self.record_tab, self.browse_tab, self.analysis_tab):
             tab.refresh()
         self._set_busy()

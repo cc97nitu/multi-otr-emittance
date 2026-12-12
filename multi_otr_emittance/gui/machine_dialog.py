@@ -1,21 +1,21 @@
 """Choice of the machine: ATF2 extraction line simulated (RF-Track), real (EPICS), or none.
 
 The interfaces are imported directly, so the GUI does not depend on the
-Flight Simulator's interface registry. The simulation gets jitter, macro-particles
-and normalised emittances from this dialog; each new simulation is created with
+Flight Simulator's interface registry. The simulation gets jitter, macro-particles,
+normalised emittances, bunch cut and the misalignment switch from this dialog; each new simulation is created with
 the values shown (defaults below; the interface's own jitter 0 gives identical
-frames, its emittances are EMITT_X/EMITT_Y).
+frames, its emittances are EMITT_X/EMITT_Y, its misalignments on; the cut is 4σ here, the interface's own is 2σ).
 """
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel,
+from PyQt6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel,
                              QMessageBox, QRadioButton, QSpinBox, QVBoxLayout)
 
 from ..acquisition import ATF2ExtAdapter
 
 EMITT_X, EMITT_Y = 5.2, 0.03                     # mm·mrad, normalised
-BETA_GAMMA = 1.3e3 / 0.51099895                  # p/mc at 1.3 GeV/c: ε = εn / βγ
+BETA_GAMMA = 1.282e3 / 0.51099895                # p/mc at 1.282 GeV/c: ε = εn / βγ
 
 
 def geometric(emitt_n):
@@ -39,7 +39,11 @@ class MachineDialog(QDialog):
                                       suffix=" mm·mrad")
         self.emitt_y = QDoubleSpinBox(minimum=0.001, maximum=10, decimals=3, singleStep=0.005, value=EMITT_Y,
                                       suffix=" mm·mrad")
-        sim_inputs = (self.jitter, self.nparticles, self.emitt_x, self.emitt_y)
+        self.sigma_cut = QDoubleSpinBox(minimum=0, maximum=10, decimals=1, singleStep=0.5, value=4.0, suffix=" σ")
+        self.sigma_cut.setSpecialValueText("none")    # 0: no cut
+        self.misaligned = QCheckBox("random misalignments of quadrupoles and BPMs (100 µm)")
+        self.misaligned.setChecked(True)
+        sim_inputs = (self.jitter, self.nparticles, self.emitt_x, self.emitt_y, self.sigma_cut, self.misaligned)
         self.sim.toggled.connect(lambda on: [w.setEnabled(on) for w in sim_inputs])
         form = QFormLayout()
         form.addRow("    Beam jitter", self.jitter)
@@ -53,6 +57,8 @@ class MachineDialog(QDialog):
             row.addWidget(box)
             row.addWidget(label_g)
             form.addRow(f"    {label} normalised", row)
+        form.addRow("    Bunch cut", self.sigma_cut)
+        form.addRow("    Lattice", self.misaligned)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
@@ -73,6 +79,7 @@ class MachineDialog(QDialog):
             if self.sim.isChecked():
                 from ..acquisition.simulation import SimulatedATF2Ext
                 interface = SimulatedATF2Ext(self.emitt_x.value(), self.emitt_y.value(),
+                                             sigma_cut=self.sigma_cut.value(), misaligned=self.misaligned.isChecked(),
                                              jitter=self.jitter.value(), nparticles=self.nparticles.value())
             else:
                 from machine_interfaces_atf2.InterfaceATF2_Ext import InterfaceATF2_Ext
