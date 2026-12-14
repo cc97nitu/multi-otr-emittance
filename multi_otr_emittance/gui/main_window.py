@@ -90,10 +90,7 @@ class MainWindow(QMainWindow):
         dialog = MachineDialog(self)
         if not dialog.exec():
             return
-        if self.adapter is not None:
-            self.adapter.reset_energy()
         self.adapter = dialog.adapter
-        self.record_tab._energy = None               # a new simulation starts at nominal energy
         if self.m is not None and self.adapter is not None and not self.can_record():
             QMessageBox.information(self, "Machine", "The open file was recorded on the other machine kind "
                                     "(real/simulation): recording is disabled until a new file is created.")
@@ -234,6 +231,4 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Close", "Wait until the running job has finished (or stop it).")
             event.ignore()
             return
-        if self.adapter is not None:
-            self.adapter.reset_energy()
         event.accept()

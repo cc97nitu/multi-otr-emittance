@@ -101,25 +101,20 @@ class ATF2ExtAdapter:
         return dict(zip(q["names"], np.asarray(q["bact"], float).tolist()))
 
     def set_energy_offset(self, delta_f_khz):
-        """Simulation only: beam momentum for a ramp offset Δf [kHz]; returns δ.
+        """Sets the damping-ring ramp to Δf [kHz], an integer from -10 to 10; returns δ.
 
-        On the real machine the ramp is set in a separate ATF2 application and the
-        operator enters the applied Δf instead.
+        Real machine: the interface switches RAMP:PL$/MI$ on (Δf = 0 turns the ramp off).
+        Simulation: the beam momentum follows δ.
         """
-        if not self.is_simulation:
-            raise RuntimeError("the real-machine RF ramp is set in the ATF2 ramp application")
         delta = float(delta_from_delta_f(delta_f_khz))
-        if delta == 0.0:
+        if not self.is_simulation:
+            self.interface.change_energy(int(delta_f_khz))
+        elif delta == 0.0:
             self.interface.reset_energy()
         else:
             self.interface.dfs_test_energy = 1.0 + delta
             self.interface.change_energy()
         return delta
-
-    def reset_energy(self):
-        """Simulation: back to nominal momentum. Real machine: nothing (operator)."""
-        if self.is_simulation:
-            self.interface.reset_energy()
 
     # ------------------------------------------------------------------ data collection
 
