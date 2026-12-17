@@ -6,7 +6,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from multi_otr_emittance.emittance import (bootstrap, design_rows, emittances, fit_dispersion,
+from multi_otr_emittance.emittance import (bootstrap, design_rows, dispersion_at_reference, emittances, fit_dispersion,
                                            fit_sigma0, fit_sigma0_constrained, monte_carlo, nominal_moments,
                                            subtract_dispersion, twiss, zero_dispersion)
 from multi_otr_emittance.emittance.beam_matrix import J4, PARAMS
@@ -179,6 +179,54 @@ def test_dispersion_fit_and_subtraction():
     assert out["e_sxx"] == nom["e_sxx"].iloc[0]       # errors unchanged
     same = subtract_dispersion(nom, zero_dispersion(["OTR0X"]), 7.5e-4)   # default: unchanged
     pd.testing.assert_frame_equal(same, nom)
+
+
+D0 = np.array([-21.5e-3, 7.1e-3, -1.4e-3, -6.7e-3])       # Dx, Dx', Dy, Dy' as on 2026-12-09
+
+
+def dispersion_table(mats, err, noise=None, seed=0):
+    """Dispersion at the screens from D0, plus Gaussian noise of `noise` (default: err)."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for s, M in mats.items():
+        Dx, Dy = (M @ D0)[[0, 2]] + rng.normal(0, err if noise is None else noise, 2)
+        rows.append(dict(screen=s, Dx=Dx, Dx_err=err, Dy=Dy, Dy_err=err))
+    return pd.DataFrame(rows)
+
+
+def test_dispersion_at_reference():
+    mats = beamline()
+    exact = dispersion_at_reference(dispersion_table(mats, 1e-4, noise=0.0), mats)
+    assert exact.weighted and np.allclose(exact.d0, D0, rtol=1e-9, atol=1e-12) and exact.chi2_dof < 1e-12
+    assert np.allclose(exact.predicted[["Dx", "Dy"]].to_numpy().ravel(),
+                       np.concatenate([(M @ D0)[[0, 2]] for M in mats.values()]))
+    pulls = []                                                      # errors: pulls of unit width
+    for seed in range(300):
+        fit = dispersion_at_reference(dispersion_table(mats, 1e-4, seed=seed), mats)
+        pulls.append((fit.d0 - D0) / np.sqrt(np.diag(fit.cov)))
+    assert np.all(np.abs(np.std(pulls, axis=0) - 1) < 0.15)
+    big = dispersion_at_reference(dispersion_table(mats, 1e-4, noise=1e-3), mats)    # χ²/dof ≈ 100: scaled
+    unscaled = np.linalg.inv((np.vstack([M[[0, 2]] for M in mats.values()]) / 1e-4).T
+                             @ (np.vstack([M[[0, 2]] for M in mats.values()]) / 1e-4))
+    assert big.chi2_dof > 10 and np.allclose(big.cov, unscaled * big.chi2_dof)
+
+
+def test_dispersion_at_reference_unweighted_and_refusals():
+    mats = beamline()
+    table = dispersion_table(mats, 1e-4)
+    zero = table.assign(Dx_err=0.0, Dy_err=0.0)
+    fit = dispersion_at_reference(zero, mats)
+    assert not fit.weighted and np.isnan(fit.chi2_dof)
+    assert np.allclose(fit.d0, dispersion_at_reference(table, mats).d0)    # equal errors: same solution
+    assert np.all(np.diag(fit.cov) > 0)
+    for bad, word in ((table.assign(Dx_err=[0, 1e-4, 1e-4, 1e-4]), "all positive"),
+                      (table.assign(Dy_err=np.nan), "all positive"),
+                      (table.iloc[:1], "do not determine")):
+        try:
+            dispersion_at_reference(bad, mats)
+            raise AssertionError("not refused")
+        except ValueError as e:
+            assert word in str(e)
 
 
 def test_nominal_moments_as_notebook():
