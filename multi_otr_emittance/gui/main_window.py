@@ -78,8 +78,8 @@ class MainWindow(QMainWindow):
         layout.addLayout(bar)
         layout.addWidget(self.tabs)
         self.setCentralWidget(central)
-        screen = QApplication.primaryScreen().availableGeometry()     # tall enough for five conditions
-        self.resize(min(1300, screen.width()), min(1350, screen.height()))
+        screen = QApplication.primaryScreen().availableGeometry()     # five conditions fit
+        self.resize(min(1300, screen.width()), min(1275, screen.height()))
         self.refresh()
 
     # ------------------------------------------------------------------ machine and file

@@ -102,27 +102,39 @@ class AnalysisTab(QWidget):
         self.reconstruct_button.clicked.connect(self.reconstruct)
         self.results = QPlainTextEdit(readOnly=True)
         self.results.setFont(QFont("monospace"))
-        self.results.setMinimumHeight(200)
+        self.results.setMinimumHeight(150)
+        self.sigma0_text = QPlainTextEdit(readOnly=True)
+        self.sigma0_text.setFont(QFont("monospace"))
+        self.sigma0_text.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.sigma0_text.setFixedHeight(self.sigma0_text.fontMetrics().lineSpacing() * 5 + 12)
+        sigma0_box = QGroupBox(f"Σ0 at {REFERENCE} [m², m·rad, rad²]")
+        QVBoxLayout(sigma0_box).addWidget(self.sigma0_text)
         self.twiss_table = QTableWidget(2, len(TWISS_COLUMNS))
-        self.twiss_table.setHorizontalHeaderLabels([f"{c}\n{'xy'[int(c[0]) - 1]}, mode {c[1]}" for c in TWISS_COLUMNS])
+        self.twiss_table.setHorizontalHeaderLabels(list(TWISS_COLUMNS))
         self.twiss_table.setVerticalHeaderLabels(["β [m]", "α"])
         self.twiss_table.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents)
         self.twiss_table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.twiss_note = QLabel("Reconstruct to compute them.")
         self.twiss_note.setWordWrap(True)
-        twiss_box = QGroupBox(f"Twiss functions at {REFERENCE} (from Σ0, MAD-NG convention)")
+        twiss_box = QGroupBox(f"Twiss functions at {REFERENCE}")
         twiss_box.setToolTip("βij, αij: plane i (1 = x, 2 = y), mode j. Without coupling β12 = β21 = 0.")
         tl = QVBoxLayout(twiss_box)
         tl.addWidget(self.twiss_table)
         tl.addWidget(self.twiss_note)
         self.fit_plot = Canvas(6, 3)
         emit_box = QGroupBox("Emittance (uses the dispersion above)")
-        el = QHBoxLayout(emit_box)
+        el = QVBoxLayout(emit_box)
+        etop = QHBoxLayout()
         eleft = QVBoxLayout()
-        for w in (self.mode_1d, self.mode_2d, self.constrained, self.reconstruct_button, self.results, twiss_box):
+        for w in (self.mode_1d, self.mode_2d, self.constrained, self.reconstruct_button, self.results):
             eleft.addWidget(w)
-        el.addLayout(eleft, 1)
-        el.addWidget(self.fit_plot, 2)
+        etop.addLayout(eleft, 1)
+        etop.addWidget(self.fit_plot, 2)
+        el.addLayout(etop, 1)
+        ebottom = QHBoxLayout()                       # Σ0 left, its Twiss functions right
+        ebottom.addWidget(sigma0_box, 1)
+        ebottom.addWidget(twiss_box, 1)
+        el.addLayout(ebottom)
 
         layout = QVBoxLayout(self)
         layout.addWidget(cond_box, 2)
@@ -283,10 +295,9 @@ class AnalysisTab(QWidget):
             lines.append(f"{n:6s} {direct[n] * f:13.{d}f}    {mc.loc[n, 'value'] * f:9.{d}f} ± {mc.loc[n, 'err'] * f:.{d}f} {u}")
         lines += [f"condition number {fit.condition_number:.3g}",
                   f"Σ0 positive definite: {fit.positive_definite}"
-                  + ("" if fit.positive_definite else "  (ε1, ε2 undefined)" if mode == "4d" else ""),
-                  "Σ0 [m², m·rad, rad²] =",
-                  np.array2string(fit.sigma0, precision=3, max_line_width=100)]
+                  + ("" if fit.positive_definite else "  (ε1, ε2 undefined)" if mode == "4d" else "")]
         self.results.setPlainText("\n".join(lines))
+        self.sigma0_text.setPlainText(np.array2string(fit.sigma0, precision=3, max_line_width=100))
         self._show_twiss(fit.sigma0)
         self._plot_fit(moments, matrices, fit)
         settings = dict(estimator=est, mode=mode, constrained=fit.constrained, conditions=self._used(),
@@ -310,8 +321,7 @@ class AnalysisTab(QWidget):
             self.twiss_table.setItem(1, col, _cell("" if tw is None else f"{tw['alfa' + c]:+.4g}"))
         self.twiss_table.resizeColumnsToContents()
         self.twiss_table.setFixedHeight(self.twiss_table.sizeHint().height())
-        self.twiss_note.setText(note)
-        self.twiss_note.setVisible(bool(note))
+        self.twiss_note.setText(note)                 # always shown: the layout keeps its size
 
     def _plot_fit(self, moments, matrices, fit):
         fig = self.fit_plot.figure
