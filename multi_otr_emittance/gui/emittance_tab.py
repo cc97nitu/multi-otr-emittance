@@ -18,6 +18,12 @@ from .dispersion_tab import _cell
 from .widgets import COLOURS, Canvas
 
 TWISS_COLUMNS = ("11", "12", "21", "22")             # plane, mode (MAD-NG)
+DISPERSION_COLUMNS = ("dx [m]", "dpx", "dy [m]", "dpy")   # MAD-NG names, D0 of the dispersion fit
+
+
+def _number(x):
+    """At most three decimals; scientific notation below 0.1 in magnitude."""
+    return "0" if x == 0 else f"{x:.3e}" if abs(x) < 0.1 else f"{x:.3f}"
 
 
 class EmittanceTab(QWidget):
@@ -44,12 +50,23 @@ class EmittanceTab(QWidget):
         self.twiss_table.setVerticalHeaderLabels(["β [m]", "α"])
         self.twiss_table.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents)
         self.twiss_table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.disp_table = QTableWidget(1, len(DISPERSION_COLUMNS))
+        self.disp_table.setHorizontalHeaderLabels(list(DISPERSION_COLUMNS))
+        self.disp_table.setVerticalHeaderLabels(["D"])
+        self.disp_table.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents)
+        self.disp_table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.disp_table.setToolTip("Dispersion at the reference point from tab 3, as used in the last reconstruction")
         self.twiss_note = QLabel("Reconstruct to compute them.")
         self.twiss_note.setWordWrap(True)
         twiss_box = QGroupBox(f"Twiss functions at {REFERENCE}")
         twiss_box.setToolTip("βij, αij: plane i (1 = x, 2 = y), mode j. Without coupling β12 = β21 = 0.")
         tl = QVBoxLayout(twiss_box)
-        tl.addWidget(self.twiss_table)
+        tables = QHBoxLayout()
+        tables.addWidget(self.twiss_table, 0, Qt.AlignmentFlag.AlignTop)
+        tables.addSpacing(40)
+        tables.addWidget(self.disp_table, 0, Qt.AlignmentFlag.AlignTop)
+        tables.addStretch(1)
+        tl.addLayout(tables)
         tl.addWidget(self.twiss_note)
         self.fit_plot = Canvas(6, 3)
         self.inputs = QLabel()
@@ -131,7 +148,7 @@ class EmittanceTab(QWidget):
                   + ("" if fit.positive_definite else "  (ε1, ε2 undefined)" if mode == "4d" else "")]
         self.results.setPlainText("\n".join(lines))
         self.sigma0_text.setPlainText(np.array2string(fit.sigma0, precision=3, max_line_width=100))
-        self._show_twiss(fit.sigma0)
+        self._show_twiss(fit.sigma0, dt.reference if not dt.source.startswith("default") else None)
         self._plot_fit(moments, matrices, fit)
         settings = dict(estimator=est, mode=mode, constrained=fit.constrained, conditions=dt._used(),
                         nominal=nominal, optics_condition=nominal[0], dispersion_source=dt.source,
@@ -140,8 +157,9 @@ class EmittanceTab(QWidget):
         m.write_analysis(f"emittance_{est}_{mode}", pd.concat({"monte carlo": mc}, names=["method", "quantity"])
                          .reset_index(), settings)
 
-    def _show_twiss(self, sigma0):
-        """β and α of the fitted Σ0 (no errors yet); empty with the reason if twiss() refuses."""
+    def _show_twiss(self, sigma0, reference=None):
+        """β and α of the fitted Σ0 (no errors yet), empty with the reason if twiss() refuses;
+        the dispersion at the reference point used for it, empty if none was fitted."""
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             try:
@@ -149,11 +167,16 @@ class EmittanceTab(QWidget):
             except ValueError as e:
                 tw, note = None, f"Not computed: {e}."
         note = note or " ".join(str(w.message) for w in caught)
+        if reference is None:
+            note = (note + " " if note else "") + "No dispersion at the reference point (tab 3)."
         for col, c in enumerate(TWISS_COLUMNS):
-            self.twiss_table.setItem(0, col, _cell("" if tw is None else f"{tw['beta' + c]:.4g}"))
-            self.twiss_table.setItem(1, col, _cell("" if tw is None else f"{tw['alfa' + c]:+.4g}"))
-        self.twiss_table.resizeColumnsToContents()
-        self.twiss_table.setFixedHeight(self.twiss_table.sizeHint().height())
+            self.twiss_table.setItem(0, col, _cell("" if tw is None else _number(tw["beta" + c])))
+            self.twiss_table.setItem(1, col, _cell("" if tw is None else _number(tw["alfa" + c])))
+        for col in range(len(DISPERSION_COLUMNS)):                 # D0 [m, rad]; empty without a fit
+            self.disp_table.setItem(0, col, _cell("" if reference is None else _number(reference.d0[col])))
+        for table in (self.twiss_table, self.disp_table):
+            table.resizeColumnsToContents()
+            table.setFixedHeight(table.sizeHint().height())
         self.twiss_note.setText(note)                 # always shown: the layout keeps its size
 
     def _plot_fit(self, moments, matrices, fit):

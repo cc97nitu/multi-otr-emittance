@@ -103,9 +103,9 @@ class DispersionTab(QWidget):
         rl.addWidget(self.ref_plot, 2)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(cond_box, 2)
-        layout.addWidget(disp_box, 3)
-        layout.addWidget(ref_box, 3)
+        layout.addWidget(cond_box, 5)
+        layout.addWidget(disp_box, 9)
+        layout.addWidget(ref_box, 7)
 
     # ------------------------------------------------------------------ state
 
