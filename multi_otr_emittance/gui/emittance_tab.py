@@ -21,9 +21,9 @@ TWISS_COLUMNS = ("11", "12", "21", "22")             # plane, mode (MAD-NG)
 DISPERSION_COLUMNS = ("dx [m]", "dpx", "dy [m]", "dpy")   # MAD-NG names, D0 of the dispersion fit
 
 
-def _number(x):
-    """At most three decimals; scientific notation below 0.1 in magnitude."""
-    return "0" if x == 0 else f"{x:.3e}" if abs(x) < 0.1 else f"{x:.3f}"
+def _number(x, digits=3):
+    """At most `digits` decimals; scientific notation below 0.1 in magnitude."""
+    return "0" if x == 0 else f"{x:.{digits}e}" if abs(x) < 0.1 else f"{x:.{digits}f}"
 
 
 class EmittanceTab(QWidget):
@@ -94,8 +94,7 @@ class EmittanceTab(QWidget):
 
     def refresh(self):
         d = self.d
-        self.inputs.setText(f"From tab 3: spot fit {d.estimator.currentText()}, σδ {d.sigma_delta.text()}, "
-                            f"dispersion {d.source}.")
+        self.inputs.setText(f"From tab 3: spot fit {d.estimator.currentText()}, σδ {d.sigma_delta.text()}")
         self.set_busy(self.mw.busy)
 
     def set_busy(self, busy):
@@ -171,7 +170,7 @@ class EmittanceTab(QWidget):
             self.twiss_table.setItem(0, col, _cell("" if tw is None else _number(tw["beta" + c])))
             self.twiss_table.setItem(1, col, _cell("" if tw is None else _number(tw["alfa" + c])))
         for col in range(len(DISPERSION_COLUMNS)):                 # D0 [m, rad]; empty without a fit
-            self.disp_table.setItem(0, col, _cell("" if reference is None else _number(reference.d0[col])))
+            self.disp_table.setItem(0, col, _cell("" if reference is None else _number(reference.d0[col], 2)))
         fit_table(self.twiss_table)
         fit_table(self.disp_table)
         self.twiss_note.setText(note)                 # always shown: the layout keeps its size
