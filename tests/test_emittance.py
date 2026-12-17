@@ -1,12 +1,14 @@
 """Emittance numerics on synthetic data: design rows, least squares and its errors, eigen-emittances,
 dispersion, constrained fit, uncertainties, and the chain from a spot table."""
 
+import warnings
+
 import numpy as np
 import pandas as pd
 
 from multi_otr_emittance.emittance import (bootstrap, design_rows, emittances, fit_dispersion,
                                            fit_sigma0, fit_sigma0_constrained, monte_carlo, nominal_moments,
-                                           subtract_dispersion, zero_dispersion)
+                                           subtract_dispersion, twiss, zero_dispersion)
 from multi_otr_emittance.emittance.beam_matrix import J4, PARAMS
 
 SCREENS = ["OTR0X", "OTR1X", "OTR2X", "OTR3X"]
@@ -100,6 +102,51 @@ def test_emittances():
     bad = S0.copy()
     bad[2, 2] = -bad[2, 2]
     assert np.isnan(emittances(bad)["eps_2"]) and np.isnan(emittances(bad)["eps_y"])
+
+
+def block(tw, i, j):
+    """ε-normalised 2×2 block of plane i from mode j."""
+    b, a, g = (tw[f"{f}{i}{j}"] for f in ("beta", "alfa", "gama"))
+    return np.array([[b, -a], [-a, g]])
+
+
+def test_twiss_uncoupled():
+    S = rotation(-0.02) @ sigma0_true() @ rotation(-0.02).T
+    tw = twiss(S)
+    expected = dict(beta11=6, alfa11=-1, gama11=2 / 6, beta22=3, alfa22=1.5, gama22=3.25 / 3, eps_1=EX, eps_2=EY)
+    for name, value in expected.items():
+        assert np.isclose(tw[name], value, rtol=1e-6), name
+    for name in ("beta12", "alfa12", "gama12", "beta21", "alfa21", "gama21"):
+        assert abs(tw[name]) < 1e-9, name
+
+
+def test_twiss_coupled():
+    # analytic: an x-y rotation by φ splits each mode into cos²φ and sin²φ parts
+    phi = 0.3
+    S = rotation(phi) @ rotation(-0.02) @ sigma0_true() @ rotation(-0.02).T @ rotation(phi).T
+    tw = twiss(S)
+    c2, s2 = np.cos(phi) ** 2, np.sin(phi) ** 2
+    X, Y = np.array([[6, 1], [1, 2 / 6]]), np.array([[3, -1.5], [-1.5, 3.25 / 3]])
+    for i, j, B in ((1, 1, c2 * X), (2, 1, s2 * X), (1, 2, s2 * Y), (2, 2, c2 * Y)):
+        assert np.allclose(block(tw, i, j), B, rtol=1e-6), (i, j)
+    for i, sl in ((1, slice(0, 2)), (2, slice(2, 4))):
+        assert np.allclose(tw["eps_1"] * block(tw, i, 1) + tw["eps_2"] * block(tw, i, 2), S[sl, sl], rtol=1e-9)
+
+
+def test_twiss_mode_order_and_limits():
+    S = rotation(-0.02) @ sigma0_true() @ rotation(-0.02).T
+    S[:2, :2] *= 1e-3 * EY / EX                                    # x-like mode has the smaller emittance
+    tw = twiss(S)
+    assert np.isclose(tw["eps_1"], 1e-3 * EY) and np.isclose(tw["eps_2"], EY) and np.isclose(tw["beta11"], 6)
+    try:
+        twiss(np.diag([1.0, 1.0, 1.0, -1.0]))
+        raise AssertionError("no exception for a matrix that is not positive definite")
+    except ValueError:
+        pass
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        tw = twiss(1e-9 * np.diag([2.0, 0.5, 4.0, 0.25]))
+    assert len(w) == 1 and np.isclose(tw["beta11"], 2) and np.isclose(tw["beta22"], 4)
 
 
 def test_constrained_fit():

@@ -6,5 +6,5 @@ monte_carlo. The transfer matrices come from optics.transfer_matrices.
 """
 
 from .dispersion import fit_dispersion, nominal_moments, subtract_dispersion, zero_dispersion
-from .beam_matrix import design_rows, emittances, fit_sigma0, fit_sigma0_constrained
+from .beam_matrix import design_rows, emittances, fit_sigma0, fit_sigma0_constrained, twiss
 from .uncertainty import bootstrap, monte_carlo
