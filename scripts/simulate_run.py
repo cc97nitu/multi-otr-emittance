@@ -44,7 +44,7 @@ def main():
                 key = m.add_insertion(cond, adapter.record_insertion(screen, args.shots, args.background))
                 print(key)
     finally:
-        adapter.reset_energy()
+        adapter.interface.reset_energy()
     print(f"written: {m.path}")
 
 

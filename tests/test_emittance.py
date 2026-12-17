@@ -1,12 +1,14 @@
 """Emittance numerics on synthetic data: design rows, least squares and its errors, eigen-emittances,
 dispersion, constrained fit, uncertainties, and the chain from a spot table."""
 
+import warnings
+
 import numpy as np
 import pandas as pd
 
-from multi_otr_emittance.emittance import (bootstrap, design_rows, emittances, fit_dispersion,
+from multi_otr_emittance.emittance import (bootstrap, design_rows, dispersion_at_reference, emittances, fit_dispersion,
                                            fit_sigma0, fit_sigma0_constrained, monte_carlo, nominal_moments,
-                                           subtract_dispersion, zero_dispersion)
+                                           subtract_dispersion, twiss, zero_dispersion)
 from multi_otr_emittance.emittance.beam_matrix import J4, PARAMS
 
 SCREENS = ["OTR0X", "OTR1X", "OTR2X", "OTR3X"]
@@ -102,6 +104,51 @@ def test_emittances():
     assert np.isnan(emittances(bad)["eps_2"]) and np.isnan(emittances(bad)["eps_y"])
 
 
+def block(tw, i, j):
+    """ε-normalised 2×2 block of plane i from mode j."""
+    b, a, g = (tw[f"{f}{i}{j}"] for f in ("beta", "alfa", "gama"))
+    return np.array([[b, -a], [-a, g]])
+
+
+def test_twiss_uncoupled():
+    S = rotation(-0.02) @ sigma0_true() @ rotation(-0.02).T
+    tw = twiss(S)
+    expected = dict(beta11=6, alfa11=-1, gama11=2 / 6, beta22=3, alfa22=1.5, gama22=3.25 / 3, eps_1=EX, eps_2=EY)
+    for name, value in expected.items():
+        assert np.isclose(tw[name], value, rtol=1e-6), name
+    for name in ("beta12", "alfa12", "gama12", "beta21", "alfa21", "gama21"):
+        assert abs(tw[name]) < 1e-9, name
+
+
+def test_twiss_coupled():
+    # analytic: an x-y rotation by φ splits each mode into cos²φ and sin²φ parts
+    phi = 0.3
+    S = rotation(phi) @ rotation(-0.02) @ sigma0_true() @ rotation(-0.02).T @ rotation(phi).T
+    tw = twiss(S)
+    c2, s2 = np.cos(phi) ** 2, np.sin(phi) ** 2
+    X, Y = np.array([[6, 1], [1, 2 / 6]]), np.array([[3, -1.5], [-1.5, 3.25 / 3]])
+    for i, j, B in ((1, 1, c2 * X), (2, 1, s2 * X), (1, 2, s2 * Y), (2, 2, c2 * Y)):
+        assert np.allclose(block(tw, i, j), B, rtol=1e-6), (i, j)
+    for i, sl in ((1, slice(0, 2)), (2, slice(2, 4))):
+        assert np.allclose(tw["eps_1"] * block(tw, i, 1) + tw["eps_2"] * block(tw, i, 2), S[sl, sl], rtol=1e-9)
+
+
+def test_twiss_mode_order_and_limits():
+    S = rotation(-0.02) @ sigma0_true() @ rotation(-0.02).T
+    S[:2, :2] *= 1e-3 * EY / EX                                    # x-like mode has the smaller emittance
+    tw = twiss(S)
+    assert np.isclose(tw["eps_1"], 1e-3 * EY) and np.isclose(tw["eps_2"], EY) and np.isclose(tw["beta11"], 6)
+    try:
+        twiss(np.diag([1.0, 1.0, 1.0, -1.0]))
+        raise AssertionError("no exception for a matrix that is not positive definite")
+    except ValueError:
+        pass
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        tw = twiss(1e-9 * np.diag([2.0, 0.5, 4.0, 0.25]))
+    assert len(w) == 1 and np.isclose(tw["beta11"], 2) and np.isclose(tw["beta22"], 4)
+
+
 def test_constrained_fit():
     S0, mats = sigma0_true(), beamline()
     mom = exact_moments(S0, mats)
@@ -132,6 +179,54 @@ def test_dispersion_fit_and_subtraction():
     assert out["e_sxx"] == nom["e_sxx"].iloc[0]       # errors unchanged
     same = subtract_dispersion(nom, zero_dispersion(["OTR0X"]), 7.5e-4)   # default: unchanged
     pd.testing.assert_frame_equal(same, nom)
+
+
+D0 = np.array([-21.5e-3, 7.1e-3, -1.4e-3, -6.7e-3])       # Dx, Dx', Dy, Dy' as on 2026-12-09
+
+
+def dispersion_table(mats, err, noise=None, seed=0):
+    """Dispersion at the screens from D0, plus Gaussian noise of `noise` (default: err)."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for s, M in mats.items():
+        Dx, Dy = (M @ D0)[[0, 2]] + rng.normal(0, err if noise is None else noise, 2)
+        rows.append(dict(screen=s, Dx=Dx, Dx_err=err, Dy=Dy, Dy_err=err))
+    return pd.DataFrame(rows)
+
+
+def test_dispersion_at_reference():
+    mats = beamline()
+    exact = dispersion_at_reference(dispersion_table(mats, 1e-4, noise=0.0), mats)
+    assert exact.weighted and np.allclose(exact.d0, D0, rtol=1e-9, atol=1e-12) and exact.chi2_dof < 1e-12
+    assert np.allclose(exact.predicted[["Dx", "Dy"]].to_numpy().ravel(),
+                       np.concatenate([(M @ D0)[[0, 2]] for M in mats.values()]))
+    pulls = []                                                      # errors: pulls of unit width
+    for seed in range(300):
+        fit = dispersion_at_reference(dispersion_table(mats, 1e-4, seed=seed), mats)
+        pulls.append((fit.d0 - D0) / np.sqrt(np.diag(fit.cov)))
+    assert np.all(np.abs(np.std(pulls, axis=0) - 1) < 0.15)
+    big = dispersion_at_reference(dispersion_table(mats, 1e-4, noise=1e-3), mats)    # χ²/dof ≈ 100: scaled
+    unscaled = np.linalg.inv((np.vstack([M[[0, 2]] for M in mats.values()]) / 1e-4).T
+                             @ (np.vstack([M[[0, 2]] for M in mats.values()]) / 1e-4))
+    assert big.chi2_dof > 10 and np.allclose(big.cov, unscaled * big.chi2_dof)
+
+
+def test_dispersion_at_reference_unweighted_and_refusals():
+    mats = beamline()
+    table = dispersion_table(mats, 1e-4)
+    zero = table.assign(Dx_err=0.0, Dy_err=0.0)
+    fit = dispersion_at_reference(zero, mats)
+    assert not fit.weighted and np.isnan(fit.chi2_dof)
+    assert np.allclose(fit.d0, dispersion_at_reference(table, mats).d0)    # equal errors: same solution
+    assert np.all(np.diag(fit.cov) > 0)
+    for bad, word in ((table.assign(Dx_err=[0, 1e-4, 1e-4, 1e-4]), "all positive"),
+                      (table.assign(Dy_err=np.nan), "all positive"),
+                      (table.iloc[:1], "do not determine")):
+        try:
+            dispersion_at_reference(bad, mats)
+            raise AssertionError("not refused")
+        except ValueError as e:
+            assert word in str(e)
 
 
 def test_nominal_moments_as_notebook():

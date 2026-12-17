@@ -21,13 +21,19 @@ class RunTree(QTreeWidget):
     """Conditions (Δf) -> insertions -> (frames=True) single frames.
 
     Item data: ("condition", index), ("insertion", key) or ("frame", key, kind, k).
+    With frames, the columns Use ("not used") and Fit (fit status of beam frames) come
+    before the last column (time of a condition, frame counts of an insertion).
     """
 
     def __init__(self, frames=False):
         super().__init__()
         self.frames = frames
-        self.setHeaderLabels(["Run", ""])
+        self.info_column = 3 if frames else 1
+        self.setHeaderLabels(["Run", "Use", "Fit", ""] if frames else ["Run", ""])
         self.setColumnWidth(0, 190)
+        if frames:
+            for column, longest in ((1, "not used"), (2, "fit failed")):
+                self.setColumnWidth(column, self.fontMetrics().horizontalAdvance(longest) + 16)
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection if frames
                               else QAbstractItemView.SelectionMode.NoSelection)
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
@@ -36,9 +42,9 @@ class RunTree(QTreeWidget):
             action.triggered.connect(slot)
             self.addAction(action)
 
-    def populate(self, m, reasons=None):
+    def populate(self, m, fit_status=None):
         """Rebuild from the file; keeps expansion, selection and current item.
-        reasons: {shot: reason why it is not selected} shown next to beam frames."""
+        fit_status: {shot: "fit failed", "saturated" or ""} shown in the Fit column of beam frames."""
         expanded = {it.data(0, ROLE) for it in self._items() if it.isExpanded()}
         selected = {it.data(0, ROLE) for it in self.selectedItems()}
         current = self.currentItem().data(0, ROLE) if self.currentItem() else None
@@ -47,25 +53,28 @@ class RunTree(QTreeWidget):
         if m is not None:
             insertions = m.insertions()
             for c in m.conditions():
-                ci = QTreeWidgetItem(self, [f"{c.index:03d}  Δf = {c.delta_f_khz:+.2f} kHz", c.time[11:19]])
+                ci = QTreeWidgetItem(self)
+                ci.setText(0, f"{c.index:03d}  Δf = {c.delta_f_khz:+.2f} kHz")
+                ci.setText(self.info_column, c.time[11:19])
                 ci.setData(0, ROLE, ("condition", c.index))
                 ci.setExpanded(("condition", c.index) in expanded or not expanded)
                 for ins in (i for i in insertions if i.condition == c.index):
                     unused = sum(not f.use for f in ins.beam)
                     info = f"{len(ins.beam)} beam, {len(ins.background)} bg" + (f", {unused} not used" if unused else "")
-                    ii = QTreeWidgetItem(ci, [ins.key[4:], info])
+                    ii = QTreeWidgetItem(ci)
+                    ii.setText(0, ins.key[4:])
+                    ii.setText(self.info_column, info)
                     ii.setData(0, ROLE, ("insertion", ins.key))
                     if self.frames:
                         ii.setExpanded(("insertion", ins.key) in expanded)
                         for kind in ("beam", "background"):
                             for k, fr in enumerate(getattr(ins, kind)):
-                                why = "not used" if not fr.use else (reasons or {}).get(f"{ins.key}/{k}", "") \
-                                    if kind == "beam" else ""
-                                fi = QTreeWidgetItem(ii, [f"{kind} {k}", why])
+                                fit = (fit_status or {}).get(f"{ins.key}/{k}", "") if kind == "beam" else ""
+                                fi = QTreeWidgetItem(ii, [f"{kind} {k}", "" if fr.use else "not used", fit])
                                 fi.setData(0, ROLE, ("frame", ins.key, kind, k))
                                 if not fr.use:
-                                    fi.setForeground(0, GREY)
-                                    fi.setForeground(1, GREY)
+                                    for column in range(3):
+                                        fi.setForeground(column, GREY)
         for it in self._items():
             data = it.data(0, ROLE)
             it.setSelected(data in selected)

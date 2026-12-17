@@ -21,7 +21,7 @@ import pandas as pd
 LATTICE = Path(__file__).resolve().parents[2] / "ATF2_Lattice_v5.3"
 FILES = ("variables.madx", "elements_patched.madx", "variables.madx", "field_errors_new_final_doublet.madx")
 SEQUENCE = "ATF2"
-ENERGY_GEV = 1.3
+ENERGY_GEV = 1.282
 INITIAL = dict(betx=6.848560987, alfx=1.108024744, bety=2.935758992, alfy=-1.907222942,
                dx=4.94e-08, dpx=-6.3e-09)          # at the start of the sequence (variables.madx)
 REFERENCE = "MREF1X"

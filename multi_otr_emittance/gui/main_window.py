@@ -9,7 +9,7 @@ import os
 import traceback
 
 from PyQt6.QtCore import QThread, pyqtSignal
-from PyQt6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QTabWidget,
+from PyQt6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QTabWidget,
                              QVBoxLayout, QWidget)
 
 from ..acquisition import RecordingStopped
@@ -78,7 +78,8 @@ class MainWindow(QMainWindow):
         layout.addLayout(bar)
         layout.addWidget(self.tabs)
         self.setCentralWidget(central)
-        self.resize(1300, 900)
+        screen = QApplication.primaryScreen().availableGeometry()     # five conditions fit
+        self.resize(min(1300, screen.width()), min(1275, screen.height()))
         self.refresh()
 
     # ------------------------------------------------------------------ machine and file
@@ -90,10 +91,7 @@ class MainWindow(QMainWindow):
         dialog = MachineDialog(self)
         if not dialog.exec():
             return
-        if self.adapter is not None:
-            self.adapter.reset_energy()
         self.adapter = dialog.adapter
-        self.record_tab._energy = None               # a new simulation starts at nominal energy
         if self.m is not None and self.adapter is not None and not self.can_record():
             QMessageBox.information(self, "Machine", "The open file was recorded on the other machine kind "
                                     "(real/simulation): recording is disabled until a new file is created.")
@@ -187,14 +185,23 @@ class MainWindow(QMainWindow):
             tab.set_busy(self.busy)
 
     def update_fits(self):
-        """Fit the insertions without stored fits, with both estimators, in the background."""
+        """Fit the insertions without stored fits, with both estimators, in the background.
+        In insertions fitted for the first time, beam frames whose gauss2d fit failed are
+        set to not used (a default only: flags set later by hand are never changed here)."""
         m, workers = self.m, os.cpu_count() or 1
 
         def work(job):
+            stored = (set(m.read_analysis("spots_gauss2d")[0]["shot"].str.rsplit("/", n=1).str[0])
+                      if "spots_gauss2d" in m.analysis_names() else set())
             out = {}
             for est in ESTIMATORS:
                 job.progress.emit(f"Fitting spots ({est}) …")
                 out[est] = fit_spots(m, est, workers)
+            fits = out["gauss2d"]
+            failed = fits[~fits["success"].astype(bool)]["shot"].str.rsplit("/", n=1)
+            for key, ks in failed.groupby(failed.str[0]):
+                if key not in stored:
+                    m.set_use(key, "beam", [int(k) for k in ks.str[1]], False)
             return out
 
         def done(fits):
@@ -214,7 +221,8 @@ class MainWindow(QMainWindow):
         self.machine_label.setText("no machine (browse and evaluate only)" if a is None else
                                    f"{a.interface.get_name()}" + (
                                        f", jitter {a.interface.jitter} σ, εx {geometric(a.interface.emitt_x) * 1e9:.3f} nm, "
-                                       f"εy {geometric(a.interface.emitt_y) * 1e12:.2f} pm" if a.is_simulation else ""))
+                                       f"εy {geometric(a.interface.emitt_y) * 1e12:.2f} pm, σδ {a.interface.SIGMA_DELTA:.1e}"
+                                       if a.is_simulation else ""))
         for tab in (self.record_tab, self.browse_tab, self.analysis_tab):
             tab.refresh()
         self._set_busy()
@@ -224,6 +232,4 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Close", "Wait until the running job has finished (or stop it).")
             event.ignore()
             return
-        if self.adapter is not None:
-            self.adapter.reset_energy()
         event.accept()

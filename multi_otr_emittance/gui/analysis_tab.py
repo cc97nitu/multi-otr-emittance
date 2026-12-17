@@ -1,5 +1,7 @@
 """Tab 3: dispersion (zero unless computed) and the emittance reconstruction that uses it."""
 
+import warnings
+
 import numpy as np
 import pandas as pd
 from PyQt6.QtCore import Qt
@@ -8,14 +10,16 @@ from PyQt6.QtWidgets import (QAbstractScrollArea, QCheckBox, QComboBox, QFormLay
                              QMessageBox, QPlainTextEdit, QPushButton, QRadioButton, QTableWidget, QTableWidgetItem,
                              QVBoxLayout, QWidget)
 
-from ..emittance import (fit_dispersion, fit_sigma0, fit_sigma0_constrained, monte_carlo,
-                         nominal_moments, subtract_dispersion, zero_dispersion)
+from ..emittance import (emittances, fit_dispersion, fit_sigma0, fit_sigma0_constrained, monte_carlo,
+                         nominal_moments, subtract_dispersion, twiss, zero_dispersion)
 from ..emittance.dispersion import M3
 from ..imaging import select_shots
 from ..optics import transfer_matrices
+from ..optics.model import REFERENCE
 from .widgets import COLOURS, Canvas
 
 ESTIMATORS = ("gauss2d", "profile1d")
+TWISS_COLUMNS = ("11", "12", "21", "22")             # plane, mode (MAD-NG)
 
 
 def _checkbox(checked):
@@ -98,15 +102,39 @@ class AnalysisTab(QWidget):
         self.reconstruct_button.clicked.connect(self.reconstruct)
         self.results = QPlainTextEdit(readOnly=True)
         self.results.setFont(QFont("monospace"))
-        self.results.setMinimumHeight(200)
+        self.results.setMinimumHeight(150)
+        self.sigma0_text = QPlainTextEdit(readOnly=True)
+        self.sigma0_text.setFont(QFont("monospace"))
+        self.sigma0_text.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.sigma0_text.setFixedHeight(self.sigma0_text.fontMetrics().lineSpacing() * 5 + 12)
+        sigma0_box = QGroupBox(f"Σ0 at {REFERENCE} [m², m·rad, rad²]")
+        QVBoxLayout(sigma0_box).addWidget(self.sigma0_text)
+        self.twiss_table = QTableWidget(2, len(TWISS_COLUMNS))
+        self.twiss_table.setHorizontalHeaderLabels(list(TWISS_COLUMNS))
+        self.twiss_table.setVerticalHeaderLabels(["β [m]", "α"])
+        self.twiss_table.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents)
+        self.twiss_table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.twiss_note = QLabel("Reconstruct to compute them.")
+        self.twiss_note.setWordWrap(True)
+        twiss_box = QGroupBox(f"Twiss functions at {REFERENCE}")
+        twiss_box.setToolTip("βij, αij: plane i (1 = x, 2 = y), mode j. Without coupling β12 = β21 = 0.")
+        tl = QVBoxLayout(twiss_box)
+        tl.addWidget(self.twiss_table)
+        tl.addWidget(self.twiss_note)
         self.fit_plot = Canvas(6, 3)
         emit_box = QGroupBox("Emittance (uses the dispersion above)")
-        el = QHBoxLayout(emit_box)
+        el = QVBoxLayout(emit_box)
+        etop = QHBoxLayout()
         eleft = QVBoxLayout()
         for w in (self.mode_1d, self.mode_2d, self.constrained, self.reconstruct_button, self.results):
             eleft.addWidget(w)
-        el.addLayout(eleft, 1)
-        el.addWidget(self.fit_plot, 2)
+        etop.addLayout(eleft, 1)
+        etop.addWidget(self.fit_plot, 2)
+        el.addLayout(etop, 1)
+        ebottom = QHBoxLayout()                       # Σ0 left, its Twiss functions right
+        ebottom.addWidget(sigma0_box, 1)
+        ebottom.addWidget(twiss_box, 1)
+        el.addLayout(ebottom)
 
         layout = QVBoxLayout(self)
         layout.addWidget(cond_box, 2)
@@ -256,20 +284,21 @@ class AnalysisTab(QWidget):
             QMessageBox.warning(self, "Reconstruction", str(e))
             return
         mc = monte_carlo(fit, rng=0)
+        direct = emittances(fit.sigma0)                    # from the fitted Σ0, no errors needed
         names = ("eps_x", "eps_y") + (("eps_1", "eps_2") if mode == "4d" else ())
         lines = [f"{'1D' if mode == '2x2d' else '2D'}{' constrained' if fit.constrained else ''}, {est}, "
                  f"nominal {', '.join(f'{c:03d}' for c in nominal)}, optics of {nominal[0]:03d}"]
         units = {"eps_y": (1e12, "pm", 2)}                 # the others in nm
+        lines.append(f"{'':6s} {'reconstructed':>13s}    {'Monte Carlo':>9s}")
         for n in names:
             f, u, d = units.get(n, (1e9, "nm", 4))
-            lines.append(f"{n:6s} {mc.loc[n, 'value'] * f:9.{d}f} ± {mc.loc[n, 'err'] * f:.{d}f} {u}")
-        lines += ["(Monte Carlo mean ± standard deviation)",
-                  f"condition number {fit.condition_number:.3g}",
+            lines.append(f"{n:6s} {direct[n] * f:13.{d}f}    {mc.loc[n, 'value'] * f:9.{d}f} ± {mc.loc[n, 'err'] * f:.{d}f} {u}")
+        lines += [f"condition number {fit.condition_number:.3g}",
                   f"Σ0 positive definite: {fit.positive_definite}"
-                  + ("" if fit.positive_definite else "  (ε1, ε2 undefined)" if mode == "4d" else ""),
-                  "Σ0 [m², m·rad, rad²] =",
-                  np.array2string(fit.sigma0, precision=3, max_line_width=100)]
+                  + ("" if fit.positive_definite else "  (ε1, ε2 undefined)" if mode == "4d" else "")]
         self.results.setPlainText("\n".join(lines))
+        self.sigma0_text.setPlainText(np.array2string(fit.sigma0, precision=3, max_line_width=100))
+        self._show_twiss(fit.sigma0)
         self._plot_fit(moments, matrices, fit)
         settings = dict(estimator=est, mode=mode, constrained=fit.constrained, conditions=self._used(),
                         nominal=nominal, optics_condition=nominal[0], dispersion_source=self.source,
@@ -277,6 +306,22 @@ class AnalysisTab(QWidget):
                         sigma0=fit.sigma0.tolist())
         m.write_analysis(f"emittance_{est}_{mode}", pd.concat({"monte carlo": mc}, names=["method", "quantity"])
                          .reset_index(), settings)
+
+    def _show_twiss(self, sigma0):
+        """β and α of the fitted Σ0 (no errors yet); empty with the reason if twiss() refuses."""
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            try:
+                tw, note = twiss(sigma0), ""
+            except ValueError as e:
+                tw, note = None, f"Not computed: {e}."
+        note = note or " ".join(str(w.message) for w in caught)
+        for col, c in enumerate(TWISS_COLUMNS):
+            self.twiss_table.setItem(0, col, _cell("" if tw is None else f"{tw['beta' + c]:.4g}"))
+            self.twiss_table.setItem(1, col, _cell("" if tw is None else f"{tw['alfa' + c]:+.4g}"))
+        self.twiss_table.resizeColumnsToContents()
+        self.twiss_table.setFixedHeight(self.twiss_table.sizeHint().height())
+        self.twiss_note.setText(note)                 # always shown: the layout keeps its size
 
     def _plot_fit(self, moments, matrices, fit):
         fig = self.fit_plot.figure
@@ -289,7 +334,7 @@ class AnalysisTab(QWidget):
                 meas = (r["sxx"], r["sxy"], r["syy"])[k] * 1e12
                 err = r[f"e_{M3[k]}"] * 1e12
                 col = COLOURS.get(r["screen"], "k")
-                ax.errorbar(n, meas, err, fmt="o", color=col)
+                ax.errorbar(n, meas, err, fmt="o", ms=4, capsize=3, color=col)
                 ax.plot(n, S[i, j] * 1e12, "x", color="k", ms=8)
             ax.set_xticks(range(len(moments)), [s[:4] for s in moments["screen"]])
             ax.set_title(f"{name} [µm²]: o measured, x fit", fontsize="small")

@@ -1,10 +1,12 @@
-"""Reconstruction of the 4×4 beam matrix Σ0 at the reference point, and the emittances.
+"""Reconstruction of the 4×4 beam matrix Σ0 at the reference point, the emittances and
+the coupled Twiss functions.
 
 Σ_s = M_s Σ0 M_sᵀ at every screen s; the measured (Σxx, Σxy, Σyy) give linear
 equations in the 10 independent elements of Σ0 (order PARAMS; coordinates
 x, x', y, y'). The transfer matrices M_s from the reference point are an input.
 """
 
+import warnings
 from dataclasses import dataclass
 
 import numpy as np
@@ -17,6 +19,7 @@ PARAMS = ((0, 0), (0, 1), (0, 2), (0, 3), (1, 1), (1, 2), (1, 3), (2, 2), (2, 3)
 MEASURED = ((0, 0), (0, 2), (2, 2))                  # Σxx, Σxy, Σyy = sxx, sxy, syy
 FREE = {"4d": list(range(10)), "2x2d": [0, 1, 4, 7, 8, 9]}   # 2x2d: cross block fixed to 0
 J4 = np.array([[0, 1, 0, 0], [-1, 0, 0, 0], [0, 0, 0, 1], [0, 0, -1, 0]], float)
+DEGENERATE = 0.01                    # relative difference of the mode emittances below which twiss() warns
 
 
 def theta_to_sigma(theta):
@@ -143,3 +146,39 @@ def emittances(sigma) -> dict:
     physical = np.all(np.abs(lam.real) <= 1e-6 * max(im.max(), 1e-300))
     out["eps_1"], out["eps_2"] = (im[0], im[2]) if physical else (np.nan, np.nan)
     return out
+
+
+def twiss(sigma) -> dict:
+    """Coupled Twiss functions of a positive-definite Σ, with MAD-NG's names and conventions.
+
+    Σ = T·diag(ε1, ε1, ε2, ε2)·Tᵀ with T symplectic, its columns being the real and
+    imaginary parts of the eigenvectors of Σ·J (eigenvalues ±iε). Mode 2 is the mode
+    with the larger weight in the y rows of T, mode 1 the other; the phases are chosen
+    such that T12 = T34 = 0 and T11, T33 > 0. Keys: betaij [m], alfaij, gamaij [1/m] with
+    i the plane (1 = x, 2 = y) and j the mode, and the mode emittances eps_1, eps_2
+    [m·rad]. Those follow the mode order, whereas emittances() sorts them by size.
+    Raises ValueError if Σ is not positive definite.
+    """
+    sigma = np.asarray(sigma, float)
+    lam, vec = np.linalg.eig(sigma @ J4)
+    modes = np.flatnonzero(lam.imag > 0)
+    if len(modes) != 2 or not np.all(np.linalg.eigvalsh(sigma) > 0):
+        raise ValueError("the beam matrix is not positive definite")
+    eps, T = lam.imag[modes], np.zeros((4, 4))
+    for k, v in enumerate(vec[:, modes].T):
+        v = v / np.sqrt(v.real @ J4 @ v.imag)                    # symplectic normalisation
+        T[:, 2 * k], T[:, 2 * k + 1] = v.real, v.imag
+    if np.sum(T[2:, :2] ** 2) > np.sum(T[2:, 2:] ** 2):          # the first one is y-like
+        eps, T = eps[::-1], T[:, [2, 3, 0, 1]]
+    for k in (0, 2):                                             # rotate each mode: T12 = T34 = 0
+        c, s = T[k, k:k + 2] / np.hypot(*T[k, k:k + 2])
+        T[:, k:k + 2] = T[:, k:k + 2] @ np.array([[c, -s], [s, c]])
+    if abs(eps[0] - eps[1]) < DEGENERATE * eps.max():
+        warnings.warn(f"mode emittances {eps[0]:.4g} and {eps[1]:.4g} m·rad are nearly equal: "
+                      "the modes and their Twiss functions are not well defined")
+    out = {}
+    for i in (1, 2):
+        for j in (1, 2):
+            q, p = T[2 * i - 2:2 * i, 2 * j - 2:2 * j]           # position and angle rows of the block
+            out.update({f"beta{i}{j}": float(q @ q), f"alfa{i}{j}": float(-q @ p), f"gama{i}{j}": float(p @ p)})
+    return dict(out, eps_1=float(eps[0]), eps_2=float(eps[1]))

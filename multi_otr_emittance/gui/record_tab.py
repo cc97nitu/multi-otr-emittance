@@ -1,6 +1,6 @@
 """Tab 1: record insertions, one OTR button each or all four in turn; a condition per Δf."""
 
-from PyQt6.QtWidgets import (QDoubleSpinBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
+from PyQt6.QtWidgets import (QFormLayout, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
                              QSpinBox, QVBoxLayout, QWidget)
 
 from ..acquisition import RecordingStopped
@@ -14,10 +14,9 @@ class RecordTab(QWidget):
     def __init__(self, mw):
         super().__init__()
         self.mw = mw
-        self._energy = None                          # simulation: Δf the beam is set to
         self._recording = False
 
-        self.delta_f = QDoubleSpinBox(minimum=-100, maximum=100, decimals=2, singleStep=0.5, suffix=" kHz")
+        self.delta_f = QSpinBox(minimum=-10, maximum=10, suffix=" kHz")     # the ramp's 21 settings
         self.n_beam = QSpinBox(minimum=1, maximum=1000, value=10)
         self.n_background = QSpinBox(minimum=0, maximum=100, value=2)
         form = QFormLayout()
@@ -64,8 +63,7 @@ class RecordTab(QWidget):
             "No machine: choose one with Machine…" if a is None else
             "Create or open a file with New… / Open…" if m is None else
             "Recording disabled: the file was recorded on the other machine kind." if not self.mw.can_record() else
-            "Real machine: set the ramp in the ATF2 application first, then enter its Δf here."
-            if not a.is_simulation else "Simulation: the beam energy follows Δf.")
+            "Each recording first sets the damping-ring ramp to Δf.")
         self.tree.populate(m)
 
     def set_busy(self, busy):
@@ -87,21 +85,23 @@ class RecordTab(QWidget):
         stored = []
 
         def work(job):
-            if a.is_simulation and self._energy != delta_f:
-                job.progress.emit(f"Setting the beam energy for Δf = {delta_f} kHz …")
+            job.progress.emit(f"Setting the ramp to Δf = {delta_f} kHz …")
+            try:
                 a.set_energy_offset(delta_f)
-                self._energy = delta_f
-            cond = m.condition(delta_f)
-            if cond is None:
-                job.progress.emit("New condition: reading back the quadrupoles, computing the optics …")
-                cond = m.add_condition(delta_f, beam_settings=a.beam_settings())
-                k1l = a.quadrupoles()
-                m.add_optics(cond, k1l, twiss(k1l))
-            for screen in screens:
-                ins = a.record_insertion(screen, n_beam, n_background, should_stop=lambda: job.stop_requested,
-                                         on_frame=lambda kind, i, n, s=screen: job.progress.emit(
-                                             f"Recording {s}: {kind} frame {i}/{n}"))
-                stored.append(m.add_insertion(cond, ins))
+                cond = m.condition(delta_f)
+                if cond is None:
+                    job.progress.emit("New condition: reading back the quadrupoles, computing the optics …")
+                    cond = m.add_condition(delta_f, beam_settings=a.beam_settings())
+                    k1l = a.quadrupoles()
+                    m.add_optics(cond, k1l, twiss(k1l))
+                for screen in screens:
+                    ins = a.record_insertion(screen, n_beam, n_background, should_stop=lambda: job.stop_requested,
+                                             on_frame=lambda kind, i, n, s=screen: job.progress.emit(
+                                                 f"Recording {s}: {kind} frame {i}/{n}"))
+                    stored.append(m.add_insertion(cond, ins))
+            finally:                                 # last action, also after a stop or an error
+                job.progress.emit("Turning the ramp off …")
+                a.interface.reset_energy()
 
         def finish():
             self._recording = False

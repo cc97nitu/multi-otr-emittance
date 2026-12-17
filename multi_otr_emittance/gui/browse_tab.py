@@ -7,8 +7,8 @@ from matplotlib.patches import Ellipse
 from matplotlib.ticker import MaxNLocator
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QGroupBox, QHBoxLayout, QLabel, QPushButton, QSplitter,
-                             QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGroupBox, QHBoxLayout, QLabel, QPushButton, QScrollArea,
+                             QSplitter, QVBoxLayout, QWidget)
 
 from ..imaging import select_shots, subtract_background
 from .widgets import COLOURS, ROLE, Canvas, RunTree
@@ -47,7 +47,9 @@ class BrowseTab(QWidget):
         flags = QHBoxLayout()
         flags.addWidget(self.unuse)
         flags.addWidget(self.use)
-        left = QVBoxLayout()
+        tree_box = QWidget()
+        left = QVBoxLayout(tree_box)
+        left.setContentsMargins(0, 0, 0, 0)
         left.addWidget(self.tree)
         left.addLayout(flags)
 
@@ -68,14 +70,26 @@ class BrowseTab(QWidget):
         self.info = QLabel()
         self.info.setFont(QFont("monospace"))
         self.info.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        # the info lines change length with the frame (fit results, use flag); in a scroll area
+        # their width never resizes the panes, and a fixed height (3 lines) keeps the image still
+        info_area = QScrollArea()
+        info_area.setWidget(self.info)
+        info_area.setWidgetResizable(True)
+        info_area.setFrameShape(QFrame.Shape.NoFrame)
+        info_area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        info_area.setFixedHeight(3 * self.info.fontMetrics().lineSpacing()
+                                 + info_area.horizontalScrollBar().sizeHint().height() + 4)
         image_box = QGroupBox("Camera image")
         right = QVBoxLayout(image_box)
         right.addLayout(view, 1)
-        right.addWidget(self.info)
-        top = QWidget()
-        top_layout = QHBoxLayout(top)
-        top_layout.addLayout(left, 1)
-        top_layout.addWidget(image_box, 2)
+        right.addWidget(info_area)
+        top = QSplitter(Qt.Orientation.Horizontal)  # pane widths change only by dragging the handle
+        top.setHandleWidth(8)
+        top.addWidget(tree_box)
+        top.addWidget(image_box)
+        top.setStretchFactor(0, 1)
+        top.setStretchFactor(1, 1)
+        top.setSizes([1, 1])                         # tree and image half each to start with
 
         self.estimator = QComboBox()
         self.estimator.addItems(ESTIMATORS)
@@ -108,8 +122,10 @@ class BrowseTab(QWidget):
         self.insertions = {i.key: i for i in m.insertions()} if m else {}
         self._stack = (None, None)
         spots = self.mw.spots("gauss2d")
-        reasons = dict(zip(spots["shot"], select_shots(spots)["reason"])) if spots is not None else {}
-        self.tree.populate(m, reasons)
+        # fit status regardless of the use flag (that has a column of its own)
+        fit_status = (dict(zip(spots["shot"], select_shots(spots.assign(use=True))["reason"]))
+                      if spots is not None else {})
+        self.tree.populate(m, fit_status)
         self._fill_quantities()
         self.show_frame()
         self.update_scatter()
