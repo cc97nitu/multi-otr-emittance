@@ -16,8 +16,9 @@ from ..acquisition import RecordingStopped
 from ..data import Measurement
 from ..data.measurement import DATA_ROOT, default_path
 from ..imaging import fit_spots, shot_table
-from .analysis_tab import AnalysisTab
 from .browse_tab import BrowseTab
+from .dispersion_tab import DispersionTab
+from .emittance_tab import EmittanceTab
 from .machine_dialog import MachineDialog, geometric
 from .record_tab import RecordTab
 
@@ -68,18 +69,20 @@ class MainWindow(QMainWindow):
         bar.addWidget(self.new_button)
         bar.addWidget(self.open_button)
 
-        self.record_tab, self.browse_tab, self.analysis_tab = RecordTab(self), BrowseTab(self), AnalysisTab(self)
+        self.record_tab, self.browse_tab = RecordTab(self), BrowseTab(self)
+        self.dispersion_tab, self.emittance_tab = DispersionTab(self), EmittanceTab(self)
         self.tabs = QTabWidget()
         self.tabs.addTab(self.record_tab, "1  Record")
         self.tabs.addTab(self.browse_tab, "2  Browse")
-        self.tabs.addTab(self.analysis_tab, "3  Dispersion / emittance")
+        self.tabs.addTab(self.dispersion_tab, "3  Dispersion")
+        self.tabs.addTab(self.emittance_tab, "4  Emittance")
         central = QWidget()
         layout = QVBoxLayout(central)
         layout.addLayout(bar)
         layout.addWidget(self.tabs)
         self.setCentralWidget(central)
         screen = QApplication.primaryScreen().availableGeometry()     # five conditions fit
-        self.resize(min(1300, screen.width()), min(1275, screen.height()))
+        self.resize(min(1300, screen.width()), min(1125, screen.height()))
         self.refresh()
 
     # ------------------------------------------------------------------ machine and file
@@ -181,7 +184,7 @@ class MainWindow(QMainWindow):
         self.machine_button.setEnabled(not self.busy)
         self.new_button.setEnabled(self.adapter is not None and not self.busy)
         self.open_button.setEnabled(not self.busy)
-        for tab in (self.record_tab, self.browse_tab, self.analysis_tab):
+        for tab in (self.record_tab, self.browse_tab, self.dispersion_tab, self.emittance_tab):
             tab.set_busy(self.busy)
 
     def update_fits(self):
@@ -223,7 +226,7 @@ class MainWindow(QMainWindow):
                                        f", jitter {a.interface.jitter} σ, εx {geometric(a.interface.emitt_x) * 1e9:.3f} nm, "
                                        f"εy {geometric(a.interface.emitt_y) * 1e12:.2f} pm, σδ {a.interface.SIGMA_DELTA:.1e}"
                                        if a.is_simulation else ""))
-        for tab in (self.record_tab, self.browse_tab, self.analysis_tab):
+        for tab in (self.record_tab, self.browse_tab, self.dispersion_tab, self.emittance_tab):
             tab.refresh()
         self._set_busy()
 
