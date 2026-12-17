@@ -6,7 +6,7 @@ The emittance tab uses the selection, σδ and the dispersion shown here.
 import numpy as np
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
-from PyQt6.QtWidgets import (QAbstractScrollArea, QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
+from PyQt6.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
                              QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout,
                              QWidget)
 
@@ -14,7 +14,7 @@ from ..emittance import dispersion_at_reference, fit_dispersion, zero_dispersion
 from ..imaging import select_shots
 from ..optics import transfer_matrices
 from ..optics.model import REFERENCE
-from .widgets import COLOURS, Canvas
+from .widgets import COLOURS, Canvas, fit_table
 
 ESTIMATORS = ("gauss2d", "profile1d")
 
@@ -70,8 +70,7 @@ class DispersionTab(QWidget):
         self.sigma_delta.textChanged.connect(lambda: self.mw.emittance_tab.refresh())
         self.disp_table = QTableWidget(2, 0)               # one column per OTR
         self.disp_table.setVerticalHeaderLabels(["Dx [mm]", "Dy [mm]"])
-        self.disp_table.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents)
-        self.disp_table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        fit_table(self.disp_table)
         self.disp_source = QLabel()
         self.disp_plot = Canvas(6, 3)
         disp_box = QGroupBox("Dispersion")
@@ -210,8 +209,7 @@ class DispersionTab(QWidget):
         for col, row in enumerate(d.itertuples()):
             self.disp_table.setItem(0, col, _cell(f"{row.Dx * 1e3:+.1f} ± {row.Dx_err * 1e3:.1f}"))
             self.disp_table.setItem(1, col, _cell(f"{row.Dy * 1e3:+.1f} ± {row.Dy_err * 1e3:.1f}"))
-        self.disp_table.resizeColumnsToContents()
-        self.disp_table.setFixedHeight(self.disp_table.sizeHint().height())
+        fit_table(self.disp_table)
         fig = self.disp_plot.figure
         fig.clear()
         if self.shots is not None and not self.source.startswith("default"):

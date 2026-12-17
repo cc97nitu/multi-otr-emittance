@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
-from PyQt6.QtWidgets import (QAbstractScrollArea, QCheckBox, QGroupBox, QHBoxLayout, QLabel, QMessageBox,
+from PyQt6.QtWidgets import (QCheckBox, QGroupBox, QHBoxLayout, QLabel, QMessageBox,
                              QPlainTextEdit, QPushButton, QRadioButton, QTableWidget, QVBoxLayout, QWidget)
 
 from ..emittance import (emittances, fit_sigma0, fit_sigma0_constrained, monte_carlo, nominal_moments,
@@ -15,7 +15,7 @@ from ..emittance.dispersion import M3
 from ..optics import transfer_matrices
 from ..optics.model import REFERENCE
 from .dispersion_tab import _cell
-from .widgets import COLOURS, Canvas
+from .widgets import COLOURS, Canvas, fit_table
 
 TWISS_COLUMNS = ("11", "12", "21", "22")             # plane, mode (MAD-NG)
 DISPERSION_COLUMNS = ("dx [m]", "dpx", "dy [m]", "dpy")   # MAD-NG names, D0 of the dispersion fit
@@ -48,13 +48,11 @@ class EmittanceTab(QWidget):
         self.twiss_table = QTableWidget(2, len(TWISS_COLUMNS))
         self.twiss_table.setHorizontalHeaderLabels(list(TWISS_COLUMNS))
         self.twiss_table.setVerticalHeaderLabels(["β [m]", "α"])
-        self.twiss_table.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents)
-        self.twiss_table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        fit_table(self.twiss_table)
         self.disp_table = QTableWidget(1, len(DISPERSION_COLUMNS))
         self.disp_table.setHorizontalHeaderLabels(list(DISPERSION_COLUMNS))
         self.disp_table.setVerticalHeaderLabels(["D"])
-        self.disp_table.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents)
-        self.disp_table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        fit_table(self.disp_table)
         self.disp_table.setToolTip("Dispersion at the reference point from tab 3, as used in the last reconstruction")
         self.twiss_note = QLabel("Reconstruct to compute them.")
         self.twiss_note.setWordWrap(True)
@@ -174,9 +172,8 @@ class EmittanceTab(QWidget):
             self.twiss_table.setItem(1, col, _cell("" if tw is None else _number(tw["alfa" + c])))
         for col in range(len(DISPERSION_COLUMNS)):                 # D0 [m, rad]; empty without a fit
             self.disp_table.setItem(0, col, _cell("" if reference is None else _number(reference.d0[col])))
-        for table in (self.twiss_table, self.disp_table):
-            table.resizeColumnsToContents()
-            table.setFixedHeight(table.sizeHint().height())
+        fit_table(self.twiss_table)
+        fit_table(self.disp_table)
         self.twiss_note.setText(note)                 # always shown: the layout keeps its size
 
     def _plot_fit(self, moments, matrices, fit):

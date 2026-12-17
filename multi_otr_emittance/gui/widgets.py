@@ -12,6 +12,17 @@ GREY = QBrush(QColor("grey"))
 COLOURS = {"OTR0X": "#4477AA", "OTR1X": "#EE6677", "OTR2X": "#CCBB44", "OTR3X": "#66CCEE"}
 
 
+def fit_table(table):
+    """Fix a small table to the size of its contents, without scroll bars: from the
+    header and row sizes, which unlike sizeHint() hold for any style and font."""
+    table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    table.resizeColumnsToContents()
+    table.resizeRowsToContents()
+    h, v, frame = table.horizontalHeader(), table.verticalHeader(), 2 * table.frameWidth()
+    table.setFixedSize(v.sizeHint().width() + h.length() + frame, h.sizeHint().height() + v.length() + frame)
+
+
 class Canvas(FigureCanvasQTAgg):
     def __init__(self, width=5, height=4):
         super().__init__(Figure(figsize=(width, height), layout="constrained"))
