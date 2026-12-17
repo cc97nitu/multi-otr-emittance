@@ -9,7 +9,7 @@ import os
 import traceback
 
 from PyQt6.QtCore import QThread, pyqtSignal
-from PyQt6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QTabWidget,
+from PyQt6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QTabWidget,
                              QVBoxLayout, QWidget)
 
 from ..acquisition import RecordingStopped
@@ -78,7 +78,8 @@ class MainWindow(QMainWindow):
         layout.addLayout(bar)
         layout.addWidget(self.tabs)
         self.setCentralWidget(central)
-        self.resize(1300, 900)
+        screen = QApplication.primaryScreen().availableGeometry()     # tall enough for five conditions
+        self.resize(min(1300, screen.width()), min(1350, screen.height()))
         self.refresh()
 
     # ------------------------------------------------------------------ machine and file

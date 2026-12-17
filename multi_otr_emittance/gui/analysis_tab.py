@@ -1,5 +1,7 @@
 """Tab 3: dispersion (zero unless computed) and the emittance reconstruction that uses it."""
 
+import warnings
+
 import numpy as np
 import pandas as pd
 from PyQt6.QtCore import Qt
@@ -9,13 +11,15 @@ from PyQt6.QtWidgets import (QAbstractScrollArea, QCheckBox, QComboBox, QFormLay
                              QVBoxLayout, QWidget)
 
 from ..emittance import (emittances, fit_dispersion, fit_sigma0, fit_sigma0_constrained, monte_carlo,
-                         nominal_moments, subtract_dispersion, zero_dispersion)
+                         nominal_moments, subtract_dispersion, twiss, zero_dispersion)
 from ..emittance.dispersion import M3
 from ..imaging import select_shots
 from ..optics import transfer_matrices
+from ..optics.model import REFERENCE
 from .widgets import COLOURS, Canvas
 
 ESTIMATORS = ("gauss2d", "profile1d")
+TWISS_COLUMNS = ("11", "12", "21", "22")             # plane, mode (MAD-NG)
 
 
 def _checkbox(checked):
@@ -99,11 +103,23 @@ class AnalysisTab(QWidget):
         self.results = QPlainTextEdit(readOnly=True)
         self.results.setFont(QFont("monospace"))
         self.results.setMinimumHeight(200)
+        self.twiss_table = QTableWidget(2, len(TWISS_COLUMNS))
+        self.twiss_table.setHorizontalHeaderLabels([f"{c}\n{'xy'[int(c[0]) - 1]}, mode {c[1]}" for c in TWISS_COLUMNS])
+        self.twiss_table.setVerticalHeaderLabels(["β [m]", "α"])
+        self.twiss_table.setSizeAdjustPolicy(QAbstractScrollArea.SizeAdjustPolicy.AdjustToContents)
+        self.twiss_table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.twiss_note = QLabel("Reconstruct to compute them.")
+        self.twiss_note.setWordWrap(True)
+        twiss_box = QGroupBox(f"Twiss functions at {REFERENCE} (from Σ0, MAD-NG convention)")
+        twiss_box.setToolTip("βij, αij: plane i (1 = x, 2 = y), mode j. Without coupling β12 = β21 = 0.")
+        tl = QVBoxLayout(twiss_box)
+        tl.addWidget(self.twiss_table)
+        tl.addWidget(self.twiss_note)
         self.fit_plot = Canvas(6, 3)
         emit_box = QGroupBox("Emittance (uses the dispersion above)")
         el = QHBoxLayout(emit_box)
         eleft = QVBoxLayout()
-        for w in (self.mode_1d, self.mode_2d, self.constrained, self.reconstruct_button, self.results):
+        for w in (self.mode_1d, self.mode_2d, self.constrained, self.reconstruct_button, self.results, twiss_box):
             eleft.addWidget(w)
         el.addLayout(eleft, 1)
         el.addWidget(self.fit_plot, 2)
@@ -271,6 +287,7 @@ class AnalysisTab(QWidget):
                   "Σ0 [m², m·rad, rad²] =",
                   np.array2string(fit.sigma0, precision=3, max_line_width=100)]
         self.results.setPlainText("\n".join(lines))
+        self._show_twiss(fit.sigma0)
         self._plot_fit(moments, matrices, fit)
         settings = dict(estimator=est, mode=mode, constrained=fit.constrained, conditions=self._used(),
                         nominal=nominal, optics_condition=nominal[0], dispersion_source=self.source,
@@ -278,6 +295,23 @@ class AnalysisTab(QWidget):
                         sigma0=fit.sigma0.tolist())
         m.write_analysis(f"emittance_{est}_{mode}", pd.concat({"monte carlo": mc}, names=["method", "quantity"])
                          .reset_index(), settings)
+
+    def _show_twiss(self, sigma0):
+        """β and α of the fitted Σ0 (no errors yet); empty with the reason if twiss() refuses."""
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            try:
+                tw, note = twiss(sigma0), ""
+            except ValueError as e:
+                tw, note = None, f"Not computed: {e}."
+        note = note or " ".join(str(w.message) for w in caught)
+        for col, c in enumerate(TWISS_COLUMNS):
+            self.twiss_table.setItem(0, col, _cell("" if tw is None else f"{tw['beta' + c]:.4g}"))
+            self.twiss_table.setItem(1, col, _cell("" if tw is None else f"{tw['alfa' + c]:+.4g}"))
+        self.twiss_table.resizeColumnsToContents()
+        self.twiss_table.setFixedHeight(self.twiss_table.sizeHint().height())
+        self.twiss_note.setText(note)
+        self.twiss_note.setVisible(bool(note))
 
     def _plot_fit(self, moments, matrices, fit):
         fig = self.fit_plot.figure
