@@ -1,6 +1,6 @@
 """Tab 3: data selection, dispersion at the OTRs (zero unless computed) and at the reference point.
 
-The emittance tab uses the selection, σδ and the dispersion shown here.
+The emittance tab uses the selection, σδ, the camera rotation and the dispersion shown here.
 """
 
 import numpy as np
@@ -11,9 +11,10 @@ from PyQt6.QtWidgets import (QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLa
                              QWidget)
 
 from ..emittance import dispersion_at_reference, fit_dispersion, zero_dispersion
-from ..imaging import select_shots
+from ..imaging import correct_rotation, select_shots
 from ..optics import transfer_matrices
 from ..optics.model import REFERENCE
+from .rotation_dialog import RotationDialog
 from .widgets import COLOURS, Canvas, fit_table
 
 ESTIMATORS = ("gauss2d", "profile1d")
@@ -68,6 +69,11 @@ class DispersionTab(QWidget):
         self.compute_why = QLabel()
         self.sigma_delta = QLineEdit("7.5e-4")
         self.sigma_delta.textChanged.connect(lambda: self.mw.emittance_tab.refresh())
+        self.rotation = dict.fromkeys(COLOURS, 0.0)        # camera rotation per OTR [mrad]
+        self.rotation_label = QLabel()
+        self.change_rotation = QPushButton("Change…")
+        self.change_rotation.clicked.connect(self.ask_rotation)
+        self._show_rotation()
         self.disp_table = QTableWidget(2, 0)               # one column per OTR
         self.disp_table.setVerticalHeaderLabels(["Dx [mm]", "Dy [mm]"])
         fit_table(self.disp_table)
@@ -86,6 +92,10 @@ class DispersionTab(QWidget):
         dleft.addStretch()
         form = QFormLayout()
         form.addRow("σδ", self.sigma_delta)
+        rotation_row = QHBoxLayout()
+        rotation_row.addWidget(self.rotation_label, 1)
+        rotation_row.addWidget(self.change_rotation)
+        form.addRow("Rotation\n[mrad]", rotation_row)
         dleft.addLayout(form)
         dl.addLayout(dleft, 1)
         dl.addWidget(self.disp_plot, 2)
@@ -152,21 +162,44 @@ class DispersionTab(QWidget):
         return used
 
     def _spots(self):
-        """Selected shots of the used conditions, or None."""
+        """Selected shots of the used conditions, corrected for the camera rotation, or None."""
         spots = self.mw.spots(self.estimator.currentText())
         if spots is None or spots.empty:
             return None
         sel = select_shots(spots)["selected"].to_numpy()
-        return spots[sel & spots["condition"].isin(self._used()).to_numpy()].reset_index(drop=True)
+        spots = spots[sel & spots["condition"].isin(self._used()).to_numpy()].reset_index(drop=True)
+        return correct_rotation(spots, {s: a * 1e-3 for s, a in self.rotation.items()})
 
     def _update_buttons(self):
         idle = not self.mw.busy and self.mw.m is not None
         sp = self._spots() if idle else None
         n_df = sp["delta_f_khz"].nunique() if sp is not None else 0
         self.compute.setEnabled(idle and n_df >= 2)
+        self.change_rotation.setEnabled(not self.mw.busy)
         self.compute_why.setText("" if n_df >= 2 else "Needs data at two or more Δf (used conditions).")
         self.discard.setEnabled(idle and not self.source.startswith("default"))
         self.mw.emittance_tab.refresh()               # it uses the selection and the dispersion shown here
+
+    # ------------------------------------------------------------------ camera rotation
+
+    def ask_rotation(self):
+        dialog = RotationDialog(self.rotation, self)
+        if dialog.exec():
+            self.set_rotation(dialog.angles())
+
+    def set_rotation(self, angles):
+        """New angles {screen: mrad}; a computed dispersion is computed again with them."""
+        if angles == self.rotation:
+            return
+        self.rotation = angles
+        self._show_rotation()
+        if not self.source.startswith("default"):
+            self.discard_dispersion()
+            if self.compute.isEnabled():
+                self.compute_dispersion()
+
+    def _show_rotation(self):
+        self.rotation_label.setText("  ".join(f"{s[:4]} {a:g}" for s, a in self.rotation.items()))
 
     # ------------------------------------------------------------------ dispersion
 

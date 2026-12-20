@@ -7,6 +7,8 @@ Three steps, joined on the column "shot" (<insertion key>/<frame index>):
 - fit_spots(m, estimator): spot fits of all beam frames, stored below /analysis
   and extended with the insertions recorded since.
 - select_shots(spots): which shots enter the evaluation.
+
+correct_rotation(spots, angles) then turns the fits from camera to beam axes.
 """
 
 import multiprocessing
@@ -108,3 +110,22 @@ def select_shots(spots: pd.DataFrame, max_saturated_frac=0.1) -> pd.DataFrame:
                         spots["frac_saturated"] > max_saturated_frac],
                        ["not used", "fit failed", "saturated"], "")
     return pd.DataFrame({"shot": spots["shot"], "selected": reason == "", "reason": reason})
+
+
+def correct_rotation(spots: pd.DataFrame, angles) -> pd.DataFrame:
+    """Centroids and second moments in beam axes, for cameras rotated by angles {screen: θ [rad]}.
+
+    θ as from atf2-otr-calibration: the image is the beam turned counterclockwise by θ,
+    so (x, y) and Σ are turned back by −θ. Without Σxy (profile1d) the moments of a
+    rotated screen become NaN; the centroids are still corrected.
+    """
+    out = spots.copy()
+    theta = spots["screen"].map(angles).fillna(0.0).to_numpy(float)
+    on = theta != 0                                  # the other rows stay exactly as fitted
+    c, s = np.cos(theta[on]), np.sin(theta[on])
+    x, y, xx, xy, yy = (spots.loc[on, k].to_numpy(float) for k in ("x", "y", "sxx", "sxy", "syy"))
+    out.loc[on, "x"], out.loc[on, "y"] = c * x + s * y, c * y - s * x
+    out.loc[on, "sxx"] = c * c * xx + 2 * c * s * xy + s * s * yy
+    out.loc[on, "sxy"] = (c * c - s * s) * xy + c * s * (yy - xx)
+    out.loc[on, "syy"] = s * s * xx - 2 * c * s * xy + c * c * yy
+    return out

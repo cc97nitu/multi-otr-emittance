@@ -116,6 +116,8 @@ class EmittanceTab(QWidget):
                 raise ValueError("no used condition at Δf = 0 for the beam moments")
             if mode == "4d" and est != "gauss2d":
                 raise ValueError("the 2D reconstruction needs Σxy, i.e. the gauss2d fit")
+            if est != "gauss2d" and any(dt.rotation.values()):
+                raise ValueError("the camera rotation correction needs Σxy, i.e. the gauss2d fit")
             sd = self._float(dt.sigma_delta, "σδ")
             sp = dt._spots()
             if sp is None:
@@ -135,6 +137,8 @@ class EmittanceTab(QWidget):
         names = ("eps_x", "eps_y") + (("eps_1", "eps_2") if mode == "4d" else ())
         lines = [f"{'1D' if mode == '2x2d' else '2D'}{' constrained' if fit.constrained else ''}, {est}, "
                  f"nominal {', '.join(f'{c:03d}' for c in nominal)}, optics of {nominal[0]:03d}"]
+        if any(dt.rotation.values()):
+            lines.append("rotation [mrad] " + ", ".join(f"{s[:4]} {a:g}" for s, a in dt.rotation.items() if a))
         units = {"eps_y": (1e12, "pm", 2)}                 # the others in nm
         lines.append(f"{'':6s} {'reconstructed':>13s}    {'Monte Carlo':>9s}")
         for n in names:
@@ -149,7 +153,7 @@ class EmittanceTab(QWidget):
         self._plot_fit(moments, matrices, fit)
         settings = dict(estimator=est, mode=mode, constrained=fit.constrained, conditions=dt._used(),
                         nominal=nominal, optics_condition=nominal[0], dispersion_source=dt.source,
-                        dispersion=dt.dispersion.to_dict("list"), sigma_delta=sd,
+                        dispersion=dt.dispersion.to_dict("list"), sigma_delta=sd, rotation_mrad=dt.rotation,
                         sigma0=fit.sigma0.tolist())
         m.write_analysis(f"emittance_{est}_{mode}", pd.concat({"monte carlo": mc}, names=["method", "quantity"])
                          .reset_index(), settings)

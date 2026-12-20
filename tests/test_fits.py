@@ -8,7 +8,7 @@ import pandas as pd
 
 from multi_otr_emittance.acquisition.adapter import orient
 from multi_otr_emittance.data import Frame, Insertion, Measurement, RunInfo
-from multi_otr_emittance.imaging import fit_spots, gauss2d, profile1d, select_shots, shot_table
+from multi_otr_emittance.imaging import correct_rotation, fit_spots, gauss2d, profile1d, select_shots, shot_table
 from multi_otr_emittance.imaging.analyse import _saturated_in_spot
 
 H, V = 1.7e-6, 1.6e-6          # m per pixel
@@ -97,6 +97,21 @@ def test_shot_table_and_incremental_fits():
         assert spots["use"].tolist() == [True, False, True] and spots["charge_ICT1X"].tolist() == [0.4, 1.4, 0.4]
         assert spots["delta_f_khz"].tolist() == [0.0, 0.0, 4.0]
         assert select_shots(spots)["selected"].tolist() == [True, False, True]
+
+
+def test_correct_rotation():
+    th = 0.035
+    R = np.array([[np.cos(th), -np.sin(th)], [np.sin(th), np.cos(th)]])      # image = R·beam
+    S, r = np.array([[900.0, 20.0], [20.0, 60.0]]), np.array([300.0, 100.0])
+    T, q = R @ S @ R.T, R @ r
+    spots = pd.DataFrame(dict(screen=["OTR3X", "OTR0X", "OTR3X"], x=q[0], y=q[1], sxx=T[0, 0],
+                              sxy=[T[0, 1], T[0, 1], np.nan], syy=T[1, 1]))
+    out = correct_rotation(spots, {"OTR3X": th, "OTR0X": 0.0})
+    cols = ["x", "y", "sxx", "sxy", "syy"]
+    np.testing.assert_allclose(out.loc[0, cols].to_numpy(float), [*r, S[0, 0], S[0, 1], S[1, 1]])
+    pd.testing.assert_series_equal(out.loc[1], spots.loc[1])
+    np.testing.assert_allclose(out.loc[2, ["x", "y"]].to_numpy(float), r)    # profile1d: centroids only
+    assert out.loc[2, ["sxx", "sxy", "syy"]].isna().all()
 
 
 if __name__ == "__main__":
