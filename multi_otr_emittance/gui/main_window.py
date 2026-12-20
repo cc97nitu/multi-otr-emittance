@@ -137,6 +137,7 @@ class MainWindow(QMainWindow):
         if self.adapter and not self.can_record():
             QMessageBox.information(self, "Open", "The file was recorded on another machine kind "
                                     "(real/simulation): recording is disabled.")
+        self.dispersion_tab.discard_dispersion()     # it belongs to the previous file
         self.refresh()
         if m.insertions():
             self.update_fits()
